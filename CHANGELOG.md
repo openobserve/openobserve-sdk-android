@@ -1,3 +1,18 @@
+# 0.2.0 / 2026-12-17 (OpenObserve fork)
+
+Release the SDK and the OpenObserve Gradle plugin together at 0.2.0: the plugin writes the build-id asset under the new name (`openobserve.buildId`) and this SDK reads that name. Mixing 0.2.0 of one with 0.1.0 of the other leaves the build id empty and breaks symbolication.
+
+* [BREAKING] Make the SDK installable and safe beside the upstream vendor's SDK in the same app (openobserve/openobserve#18148). These names changed, so they are behaviour-visible:
+  * ContentProvider authorities: `${applicationId}.provider.<vendor>.rum` and `.profiling` -> `${applicationId}.provider.openobserve.rum` and `.profiling`. Apps that override them with `tools:replace` or reference them must follow.
+  * Storage directory in `cacheDir`: `<vendor>-<hash>` -> `openobserve-<hash>`. Batches that a 0.1.0 install had not uploaded yet stay in the old directory and are never sent; the SDK does not delete it because another SDK in the app may own it. NDK crash files and the ANR marker live under it, so an unreported native crash from before the upgrade is lost too.
+  * SharedPreferences: `dd_prefs` -> `o2_prefs`, the `dd`-prefixed profiling keys -> `o2_profiling_*`, the debug widget's `DD.*` file and keys -> `O2.*`. Profiling enablement and sample rate are read again from defaults after the upgrade.
+  * Build-id asset: `<vendor>.buildId` -> `openobserve.buildId`. The OpenObserve Gradle plugin 0.2.0 writes the new name, so upgrade the SDK and the plugin together; an old plugin with this SDK (or the reverse) leaves the build id empty and breaks symbolication.
+  * Thread names `<vendor>-<context>-thread-N` -> `openobserve-<context>-thread-N`.
+  * Debug-widget Android resources (26 names: layouts, drawables, colors, ids) gained an `o2_` prefix. Relevant only to apps that override them.
+* [IMPROVEMENT] Document running beside the upstream vendor's SDK, with what is isolated and what is not, in the README.
+* [MAINTENANCE] Pin the Cronet test dependency to the version the module ships against (it floated on `+` and broke `unitTestRelease` when a newer Cronet was published) and repair the `Proxy` forgery used by its tests. Carried by `scripts/openobserve/patches/0004-cronet-pin-test-dependency.patch` so an upstream sync keeps it.
+* [MAINTENANCE] Tooling: the rename rules, `rebrand.mjs` (rule `paths` scoping, anchored file-rename regexes that also rename binaries) and `check-no-datadog.sh` now cover the names above, so a sync cannot reintroduce them. `sync-upstream.sh` stages the tree before applying patches with `git apply --3way` (the 3-way apply needs the files in the index, so the first patch used to fail). `CHANGELOG.md` is now fork-owned (listed in `keep-ours.txt`) so a sync no longer overwrites this section.
+
 # 3.10.0 / 2026-05-13
 
 * [FEATURE] Network headers common instrumentation. See [#3338](https://github.com/openobserve/openobserve-sdk-android/pull/3338)
