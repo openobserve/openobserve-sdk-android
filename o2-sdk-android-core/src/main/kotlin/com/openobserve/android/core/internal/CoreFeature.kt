@@ -790,9 +790,9 @@ internal class CoreFeature(
         // should be the same as in o2-sdk-android-gradle-plugin
         internal const val BUILD_ID_FILE_NAME = "openobserve.buildId"
         internal const val BUILD_ID_IS_MISSING_INFO_MESSAGE =
-            "Build ID is not found in the application" +
-                " assets. If you are using obfuscation, please use OpenObserve Gradle Plugin 1.13.0" +
-                " or above to be able to de-obfuscate stacktraces."
+            "Build ID is not found in the application assets: the build id asset" +
+                " $BUILD_ID_FILE_NAME is missing. It is written by the OpenObserve Gradle plugin" +
+                " at build time and is needed to de-obfuscate stacktraces."
         internal const val BUILD_ID_READ_ERROR =
             "Failed to read Build ID information, de-obfuscation may not work properly."
 
