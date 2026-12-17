@@ -10,7 +10,7 @@
 
         <provider
             android:name="com.openobserve.android.rum.OoRumContentProvider"
-            android:authorities="${applicationId}.provider.datadog.rum"
+            android:authorities="${applicationId}.provider.openobserve.rum"
             android:exported="false" />
 
     </application>

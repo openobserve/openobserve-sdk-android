@@ -102,7 +102,7 @@ internal class EncryptionTest {
 
         val dataDirectories =
             targetContext.cacheDir.listFiles()
-                ?.filter { it.isDirectory && it.name.startsWith("datadog") }
+                ?.filter { it.isDirectory && it.name.startsWith("openobserve") }
                 ?.flatMap { it.listFiles()?.asIterable() ?: emptyList() }
                 ?.filter {
                     if (it.isDirectory) {

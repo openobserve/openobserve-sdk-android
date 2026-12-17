@@ -5,12 +5,12 @@
   -->
 
 <resources>
-    <color name="widget_text">#FFFFFF</color>
-    <color name="vital_bg">#373737</color>
-    <color name="vital_chart">#AAFF0000</color>
-    <color name="widget_bg">#292929</color>
-    <color name="timeline_action">#FFC0CB</color>
-    <color name="timeline_slow_frame">#FFFF00</color>
-    <color name="timeline_freeze_frame">#FF0000</color>
-    <color name="timeline_resource">#00FF00</color>
+    <color name="o2_widget_text">#FFFFFF</color>
+    <color name="o2_vital_bg">#373737</color>
+    <color name="o2_vital_chart">#AAFF0000</color>
+    <color name="o2_widget_bg">#292929</color>
+    <color name="o2_timeline_action">#FFC0CB</color>
+    <color name="o2_timeline_slow_frame">#FFFF00</color>
+    <color name="o2_timeline_freeze_frame">#FF0000</color>
+    <color name="o2_timeline_resource">#00FF00</color>
 </resources>

@@ -45,6 +45,9 @@ const SKIP = [
   /^scripts\/openobserve\//,
   /\.(png|jpg|jpeg|gif|ico|svg|webp|woff2?|ttf|otf|so|a|jar|aar|keystore|bin|zip|pdf)$/i,
 ]
+// fileRenames still rename binary files (a drawable's NAME is its resource id); only their
+// content is off-limits.
+const SKIP_TREE = SKIP.filter((re) => !re.source.includes('png'))
 
 function git(args) {
   return execFileSync('git', args, { cwd: ROOT, maxBuffer: 256 * 1024 * 1024 }).toString('utf8')
@@ -111,7 +114,12 @@ function movesForRule(rule, dirs) {
 }
 
 // ---- Phase 2: content rules -------------------------------------------------
-const compiled = rules.map((r) => ({ ...r, matcher: r.regex ? new RegExp(r.regex, 'g') : null }))
+const compiled = rules.map((r) => ({
+  ...r,
+  matcher: r.regex ? new RegExp(r.regex, 'g') : null,
+  // Optional `paths`: the rule only applies to files whose repo path matches this regex.
+  pathRe: r.paths ? new RegExp(r.paths) : null,
+}))
 // Apache-2.0 §4(b)/(c): never rewrite upstream attribution lines — the per-file
 // license header (in ANY comment style: /* */, #, <!-- ~ -->) and the third-party
 // copyright manifest (LICENSE-3rdparty.csv). Matched by CONTENT, per line, so the
@@ -119,13 +127,16 @@ const compiled = rules.map((r) => ({ ...r, matcher: r.regex ? new RegExp(r.regex
 // verbatim; the OpenObserve modification statement lives in NOTICE + README (kept
 // via keep-ours.txt).
 const ATTRIBUTION_RE = /software developed at Datadog \(https:\/\/www\.datadoghq\.com\/\)|Copyright\b[^\n]*\bDatadog, Inc\./
-function applyRules(s) {
+function applyRules(s, file) {
   return s
     .split('\n')
     .map((line) => {
       if (ATTRIBUTION_RE.test(line)) return line
       let out = line
-      for (const r of compiled) out = r.matcher ? out.replace(r.matcher, r.to) : out.split(r.literal).join(r.to)
+      for (const r of compiled) {
+        if (r.pathRe && !r.pathRe.test(file)) continue
+        out = r.matcher ? out.replace(r.matcher, r.to) : out.split(r.literal).join(r.to)
+      }
       return out
     })
     .join('\n')
@@ -174,12 +185,16 @@ console.log(`pathRenames total: ${totalMoves} directory moves`)
 // replacement on the basename only; directory segments were handled by pathRenames.
 let fileMoves = 0
 for (const rule of fileRenames) {
+  // `token` = literal substring swap; `regex` = anchored basename regex (use it when the new
+  // name still contains the old one, e.g. a prefix, so a re-run cannot rename it twice).
+  const baseRe = rule.regex ? new RegExp(rule.regex) : null
   for (const f of tracked().filter(
-    (x) => !SKIP.some((re) => re.test(x)) && !keepOursPaths.some((p) => x === p || x.startsWith(`${p}/`))
+    (x) => !SKIP_TREE.some((re) => re.test(x)) && !keepOursPaths.some((p) => x === p || x.startsWith(`${p}/`))
   )) {
     const base = path.basename(f)
-    if (!base.includes(rule.token)) continue
-    const to = path.join(path.dirname(f), base.split(rule.token).join(rule.to))
+    if (baseRe ? !baseRe.test(base) : !base.includes(rule.token)) continue
+    const newBase = baseRe ? base.replace(baseRe, rule.to) : base.split(rule.token).join(rule.to)
+    const to = path.join(path.dirname(f), newBase)
     fileMoves++
     if (!CHECK && !CONTENT_ONLY) git(['mv', f, to])
   }
@@ -199,7 +214,7 @@ for (const file of tracked().filter((f) => !SKIP.some((re) => re.test(f)) && !ke
   const buf = fs.readFileSync(abs)
   if (buf.includes(0)) continue
   const content = buf.toString('utf8')
-  const next = applyRules(content)
+  const next = applyRules(content, file)
   if (next !== content) {
     changed++
     if (!CHECK) fs.writeFileSync(abs, next)

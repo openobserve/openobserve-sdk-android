@@ -32,6 +32,26 @@
       "token": "dd-sdk-android",
       "to": "o2-sdk-android",
       "why": "ABI-validator dump FILES named api/dd-sdk-android-<module>.api (the module DIR was moved by the dd-sdk-android- prefix pathRename, but the .api filename basename is a separate token). Aligns the .api file names with the renamed modules."
+    },
+    {
+      "token": "dd_round",
+      "to": "o2_round",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. drawable-*dpi/dd_round.png -> o2_round.png. A drawable's FILE name is its resource name, so renaming only the references would leave a missing resource. Binary files are renamed too (content is never rewritten)."
+    },
+    {
+      "token": "layout_dd_insights_",
+      "to": "layout_o2_insights_",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. layout/layout_dd_insights_overlay.xml and _widget.xml -> layout_o2_insights_*.xml, matching the content rule."
+    },
+    {
+      "regex": "^layout_key_value(\\.xml)$",
+      "to": "layout_o2_key_value$1",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. layout/layout_key_value.xml. Anchored regex rather than a token: the new name still contains the old one, so a token swap would rename it again on every run."
+    },
+    {
+      "regex": "^rounded_(grey|white)_background(\\.xml)$",
+      "to": "o2_rounded_$1_background$2",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. drawable/rounded_{grey,white}_background.xml. Anchored regex for the same re-run reason as layout_key_value."
     }
   ],
   "rules": [
@@ -259,6 +279,85 @@
       "literal": "(dd=)",
       "to": "(o2=)",
       "why": "The same W3C tracestate vendor key as it appears in COMMENTS documenting the wire format (single-quoted in Java prose, parenthesised in Javadoc). The double-quoted \"dd=\" rule reaches the CODE constant but not these, so without them a synced tree carries comments that describe a wire format it no longer emits."
+    },
+    {
+      "literal": ".provider.datadog.",
+      "to": ".provider.openobserve.",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. ContentProvider authorities (${applicationId}.provider.datadog.rum / .profiling in the internal and profiling AndroidManifest.xml) are device-unique. Identical authorities pass the build and the manifest merge, then fail the install with INSTALL_FAILED_CONFLICTING_PROVIDER. Lowercase and dotted, so no other rule reaches it. check-no-datadog.sh pins it."
+    },
+    {
+      "literal": "\"datadog-%s\"",
+      "to": "\"openobserve-%s\"",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. cacheDir storage dir name (CoreFeature OPENOBSERVE_STORAGE_DIR_NAME). The dir is hashed from instance name + site, so with the same format both SDKs landed in the SAME directory by default and read, uploaded and deleted each other's batches; NDK crash files and the ANR marker live under it too. Behaviour-visible: unsent batches in an old datadog-* dir are orphaned; nothing deletes it because a vendor SDK in the same app may own it."
+    },
+    {
+      "literal": "\"datadog-(.*)\"",
+      "to": "\"openobserve-(.*)\"",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. the regex form of the storage dir name in the core-it InternalSdkCoreTest, which asserts rootStorageDir against the format. Must move with the production constant."
+    },
+    {
+      "literal": "startsWith(\"datadog\")",
+      "to": "startsWith(\"openobserve\")",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. EncryptionTest lists cacheDir children by the storage-dir prefix; must follow the renamed dir."
+    },
+    {
+      "literal": "\"datadog-$",
+      "to": "\"openobserve-$",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. thread names (OpenObserveThreadFactory 'datadog-<ctx>-thread-N' and its test): indistinguishable from the vendor SDK's threads in thread dumps and ANR traces. Anchored on the opening quote and the `$` template so it cannot reach detekt rule-set ids ('datadog-test-pyramid') or CI app names."
+    },
+    {
+      "literal": "\"dd_prefs\"",
+      "to": "\"o2_prefs\"",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. SharedPreferences file name (SharedPreferencesStorage and the profiling test copy of the constant). The file is app-global, so both SDKs read and wrote one file. o2 token = the fork's wire/prefix convention."
+    },
+    {
+      "literal": "dd_profiling_",
+      "to": "o2_profiling_",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. profiling keys inside the preferences file ('dd_profiling_enabled', 'dd_profiling_sample_rate'), shared between SDKs even if the file name were not. Also covers the unit tests that pin the literals."
+    },
+    {
+      "literal": "\"DD.",
+      "to": "\"O2.",
+      "paths": "^features/o2-sdk-android-rum-debug-widget/",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. debug-widget SharedPreferences file name and keys ('DD.INSIGHT_PREFERENCES', 'DD.WIDGET_X', ...). Scoped to the widget module so it cannot hit an unrelated '\"DD.' literal such as a date pattern."
+    },
+    {
+      "literal": "datadog.buildId",
+      "to": "openobserve.buildId",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. build-id asset: written into the APK by the Gradle plugin and read by CoreFeature. Both SDKs read the same asset name, so whichever plugin ran last decided both buildIds and broke symbolication for one backend. Must be released together with the plugin repo's matching rule (GenerateBuildIdTask)."
+    },
+    {
+      "literal": "layout_dd_insights_",
+      "to": "layout_o2_insights_",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. debug-widget layout names (layout_dd_insights_overlay/_widget). Library resources with the same name merge silently (one SDK's file wins). Applies to the name in code, XML and the layout FILE names (see fileRenames)."
+    },
+    {
+      "regex": "\\blayout_key_value\\b",
+      "to": "layout_o2_key_value",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. debug-widget layout_key_value, byte-identical to the vendor's resource name. \\b guards re-runs: layout_o2_key_value does not match."
+    },
+    {
+      "literal": "dd_round",
+      "to": "o2_round",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. debug-widget drawable dd_round (the FAB icon); referenced from layout XML, and renamed on disk by a fileRenames rule because it is a PNG."
+    },
+    {
+      "regex": "\\bR\\.(id|color|drawable)\\.(widget_text|widget_bg|vital_bg|vital_chart|timeline_action|timeline_slow_frame|timeline_freeze_frame|timeline_resource|timeline_legend|timeline|rounded_grey_background|rounded_white_background|fab|icon|insights_widget|view_name|vital_cpu|vital_gc|vital_mem|vital_native|vital_slow_frame_rate|vital_threads)\\b",
+      "to": "R.$1.o2_$2",
+      "paths": "^features/o2-sdk-android-rum-debug-widget/",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. debug-widget resource names that equal the vendor's debug widget (8 colors, 2 drawables, 12 view ids). Kotlin references. Scoped to the widget module, since generic names such as R.id.icon or R.id.fab exist in other modules' own R. The o2_ prefix makes the rule idempotent: R.id.o2_icon no longer matches."
+    },
+    {
+      "regex": "@(\\+?)(id|color|drawable)/(widget_text|widget_bg|vital_bg|vital_chart|timeline_action|timeline_slow_frame|timeline_freeze_frame|timeline_resource|timeline_legend|timeline|rounded_grey_background|rounded_white_background|fab|icon|insights_widget|view_name|vital_cpu|vital_gc|vital_mem|vital_native|vital_slow_frame_rate|vital_threads)\\b",
+      "to": "@$1$2/o2_$3",
+      "paths": "^features/o2-sdk-android-rum-debug-widget/",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. the same widget resource names in XML references (@+id/icon, @id/..., @color/..., @drawable/...)."
+    },
+    {
+      "regex": "<color name=\"(widget_text|widget_bg|vital_bg|vital_chart|timeline_action|timeline_slow_frame|timeline_freeze_frame|timeline_resource|timeline_legend|timeline|rounded_grey_background|rounded_white_background|fab|icon|insights_widget|view_name|vital_cpu|vital_gc|vital_mem|vital_native|vital_slow_frame_rate|vital_threads)\"",
+      "to": "<color name=\"o2_$1\"",
+      "paths": "^features/o2-sdk-android-rum-debug-widget/",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. the widget's color definitions in res/values/colors.xml and values-night/colors.xml."
     }
   ],
   "openQuestions": {

@@ -131,7 +131,7 @@ class ProfilingFeatureTest {
         // Given
         whenever(
             mockSharedPreferencesStorage
-                .getFloat("dd_profiling_sample_rate", -1f)
+                .getFloat("o2_profiling_sample_rate", -1f)
         ) doReturn (-1f)
 
         // When
@@ -139,7 +139,7 @@ class ProfilingFeatureTest {
 
         // Then
         verify(mockSharedPreferencesStorage).putFloat(
-            "dd_profiling_sample_rate",
+            "o2_profiling_sample_rate",
             fakeConfiguration.sampleRate
         )
     }
@@ -149,7 +149,7 @@ class ProfilingFeatureTest {
         // Given
         whenever(
             mockSharedPreferencesStorage
-                .getFloat("dd_profiling_sample_rate", -1f)
+                .getFloat("o2_profiling_sample_rate", -1f)
         ) doReturn fakeConfiguration.sampleRate - 1f
 
         // When
@@ -157,7 +157,7 @@ class ProfilingFeatureTest {
 
         // Then
         verify(mockSharedPreferencesStorage, never()).putFloat(
-            "dd_profiling_sample_rate",
+            "o2_profiling_sample_rate",
             fakeConfiguration.sampleRate
         )
     }
@@ -165,7 +165,7 @@ class ProfilingFeatureTest {
     @Test
     fun `M set Profiling sample rate W initialize() {bigger sample rate exists}`() {
         whenever(
-            mockSharedPreferencesStorage.getFloat("dd_profiling_sample_rate", -1f)
+            mockSharedPreferencesStorage.getFloat("o2_profiling_sample_rate", -1f)
         ) doReturn fakeConfiguration.sampleRate + 1f
 
         // When
@@ -174,7 +174,7 @@ class ProfilingFeatureTest {
         // Then
         // Since the existing value was higher, it should be updated to the configuration value
         verify(mockSharedPreferencesStorage).putFloat(
-            "dd_profiling_sample_rate",
+            "o2_profiling_sample_rate",
             fakeConfiguration.sampleRate
         )
     }

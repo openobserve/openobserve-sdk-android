@@ -53,11 +53,11 @@ internal class InsightStateStorage(context: Context) {
 
     companion object {
         private const val INVALID = -1f
-        private const val INSIGHT_PREFERENCES = "DD.INSIGHT_PREFERENCES"
-        private const val WIDGET_X = "DD.WIDGET_X"
-        private const val WIDGET_Y = "DD.WIDGET_Y"
-        private const val FAB_X = "DD.FAB_X"
-        private const val FAB_Y = "DD.FAB_Y"
-        private const val WIDGET_DISPLAYED = "DD.WIDGET_DISPLAYED"
+        private const val INSIGHT_PREFERENCES = "O2.INSIGHT_PREFERENCES"
+        private const val WIDGET_X = "O2.WIDGET_X"
+        private const val WIDGET_Y = "O2.WIDGET_Y"
+        private const val FAB_X = "O2.FAB_X"
+        private const val FAB_Y = "O2.FAB_Y"
+        private const val WIDGET_DISPLAYED = "O2.WIDGET_DISPLAYED"
     }
 }

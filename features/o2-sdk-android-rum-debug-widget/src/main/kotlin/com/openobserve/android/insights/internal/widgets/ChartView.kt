@@ -28,19 +28,19 @@ internal class ChartView @JvmOverloads constructor(
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL_AND_STROKE
-        color = color(R.color.vital_chart)
+        color = color(R.color.o2_vital_chart)
         strokeWidth = CHART_STROKE_WIDTH_PX
     }
 
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL_AND_STROKE
-        color = color(R.color.widget_text)
+        color = color(R.color.o2_widget_text)
         textSize = px(LABEL_TEXT_SIZE_DP)
     }
 
     private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL_AND_STROKE
-        color = color(R.color.widget_text)
+        color = color(R.color.o2_widget_text)
         textSize = px(VALUE_TEXT_SIZE_DP)
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }

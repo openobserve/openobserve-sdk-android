@@ -17,7 +17,7 @@ internal class OpenObserveThreadFactory(
 
     override fun newThread(r: Runnable?): Thread {
         val index = threadNumber.getAndIncrement()
-        val threadName = "datadog-$newThreadContext-thread-$index"
+        val threadName = "openobserve-$newThreadContext-thread-$index"
 
         @Suppress("UnsafeThirdPartyFunctionCall") // both arguments are safe
         val thread = Thread(r, threadName)

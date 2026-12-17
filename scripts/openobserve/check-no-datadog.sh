@@ -87,10 +87,46 @@ if [ -n "$BUILDSRC" ]; then
   fi
 fi
 
+# --- COEXISTENCE (issue openobserve/openobserve#18148) ------------------------
+# This SDK must install and run in the SAME app as the upstream vendor's SDK. The names below
+# are process-, device- or merge-global, so a shared spelling makes the two SDKs collide:
+#   provider.<vendor>.*  -> ContentProvider authorities are device-unique: a duplicate fails the
+#                           install with INSTALL_FAILED_CONFLICTING_PROVIDER (the build passes).
+#   "<vendor>-%s"        -> cacheDir storage dir: same hash input => both SDKs read, upload and
+#                           delete each other's batches.
+#   dd_prefs / dd_profiling_ / DD.* -> SharedPreferences file and keys.
+#   <vendor>.buildId     -> build-id asset written by the Gradle plugin, read by the SDK.
+#   "<vendor>-$ctx-..."  -> thread names (indistinguishable in thread dumps and ANR traces).
+#   debug-widget resource names -> library resource merge silently picks one SDK's layout/colors.
+# These tokens are invisible to every other pattern here (bare lowercase, no uppercase letter,
+# no `hq`). Scanned in tests too, which pin the same strings. Manifests, res/ and assets/ are
+# covered because the pathspecs above match across directories.
+COEX_PAT='provider\.datadog|"datadog-(%s|\$|\(|[a-z])|startsWith\("datadog"\)|\bdd_prefs\b|\bdd_profiling_|"DD\.[A-Z_]+"|datadog\.buildId'
+COEX_FILES=$(git ls-files 'features/*/src/*' 'o2-sdk-android-*/src/*' 'integrations/*/src/*' 'reliability/*/src/*' 'instrumented/*/src/*' 2>/dev/null || true)
+COEX_HITS=$(echo "$COEX_FILES" | xargs grep -nE "$COEX_PAT" 2>/dev/null \
+  | grep -viE 'developed at Datadog|Copyright .*Datadog|licensed under' \
+  || true)
+# Debug-widget resource names, with their reference forms and file names.
+WIDGET_RES='widget_text|widget_bg|vital_bg|vital_chart|timeline_(action|slow_frame|freeze_frame|resource|legend)|timeline|rounded_(grey|white)_background|fab|icon|insights_widget|view_name|vital_(cpu|gc|mem|native|slow_frame_rate|threads)'
+WIDGET_FILES=$(git ls-files 'features/*rum-debug-widget/src/*' 2>/dev/null || true)
+if [ -n "$WIDGET_FILES" ]; then
+  RES_HITS=$(echo "$WIDGET_FILES" | xargs grep -nE \
+    "(R\.(id|color|drawable)\.|@\+?(id|color|drawable)/|<color name=\")($WIDGET_RES)\b|dd_round|layout_dd_insights|layout_key_value" \
+    2>/dev/null || true)
+  RES_PATHS=$(echo "$WIDGET_FILES" | grep -E '(^|/)(dd_round|layout_dd_insights_|layout_key_value|rounded_(grey|white)_background)' || true)
+  COEX_HITS=$(printf '%s\n%s\n%s' "$COEX_HITS" "$RES_HITS" "$RES_PATHS" | sed '/^$/d')
+fi
+if [ -n "$COEX_HITS" ]; then
+  echo "ZERO-DATADOG GATE FAILED — name shared with the upstream vendor's SDK (breaks side-by-side install/run):"
+  echo "$COEX_HITS" | head -40
+  echo "total: $(echo "$COEX_HITS" | wc -l | tr -d ' ') lines"
+  FAIL=1
+fi
+
 # NOT scanned on purpose: features/*/clone_dd_trace.gradle.kts. Its datadog/trace/** entries are
 # paths inside the UPSTREAM dd-trace-java repository being cloned — external coordinates, like
 # @datadog/datadog-ci in the RN fork. Renaming them makes the clone 404. It sits outside every
 # glob above (not under src/main/, not under buildSrc/); keep it that way.
 
 [ "$FAIL" = "0" ] || exit 1
-echo "zero-Datadog gate: PASS (shipped module source + buildSrc clean — paths + content)"
+echo "zero-Datadog gate: PASS (shipped module source + buildSrc clean — paths + content + coexistence names)"
