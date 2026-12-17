@@ -49,7 +49,7 @@ tree restores `0.<upstream-vendor>.pool.ntp.org`, and check-no-datadog.sh then f
   artifactId rather than hardcoding a per-module table means the label cannot drift from the
   coordinate on a future rename.
 
-## 0004-cronet-pin-test-dependency.patch (2 files)
+## 0004-cronet-pin-test-dependency.patch (2 files; separate maintenance, unrelated to #18148)
 - **integrations/o2-sdk-android-cronet/build.gradle.kts** — upstream's `testImplementation("<cronet>:+")`
   floats, so whether `unitTestRelease` (a release gate) compiles depends on what Chromium published
   that day; it broke when Cronet 500.0.1 appeared. Pinned to the catalog version the module ships
@@ -57,6 +57,20 @@ tree restores `0.<upstream-vendor>.pool.ntp.org`, and check-no-datadog.sh then f
 - **ProxyForgeFactory.kt** — upstream's test forged `Proxy` with a fifth `Executor` argument that
   only existed on the floating version; the shipped signature is `Proxy(scheme, host, port, callback)`.
   First committed by hand in 1084d5bba8 and reverted by the next sync; this patch makes it permanent.
+
+## 0005-build-id-missing-message.patch (1 file)
+- **CoreFeature.kt** — `BUILD_ID_IS_MISSING_INFO_MESSAGE` is a three-line string concatenation
+  that upstream words as "please use <vendor> Gradle Plugin 1.13.0 or above"; the codemod turns
+  that into a plugin version that does not exist. The patch replaces it with a neutral message that
+  names the `openobserve.buildId` asset (via `BUILD_ID_FILE_NAME`) and says the OpenObserve Gradle
+  plugin writes it. A multi-line rewrite, so a patch rather than a rule; `CoreFeatureTest` asserts
+  the constant, not the text, so it follows.
+
+## 0006-coexistence-names-test.patch (1 file, new)
+- **CoexistenceNamesTest.kt** — a fork-only JVM test (not in upstream, so a sync would drop it
+  without a patch). Asserts the SharedPreferences file name, the storage directory name and the
+  build-id asset name / missing-info message carry no vendor name. Flip one constant to check it
+  fails.
 
 ## CHANGELOG.md is fork-owned
 `CHANGELOG.md` is in `keep-ours.txt`, so a sync keeps the fork's release sections (the top of the
@@ -68,10 +82,15 @@ of upstream's file, which change on every upstream release.
 The names that must differ from the upstream vendor's SDK (provider authorities, storage dir,
 prefs file and keys, build-id asset, thread names, debug-widget resources) are all string swaps,
 so they are `rename-map.json` rules (`.provider.datadog.` ... `datadog.buildId`) and
-`check-no-datadog.sh` fails on any of them. Two codemod features exist only for them: a rule
-`paths` regex (resource names like `R.id.icon` are generic, so they apply to the widget module
-only) and `fileRenames` entries with an anchored `regex` (a prefix rename must not match its own
-result) that also rename binary files (`dd_round.png`). Simulated sync: zero drift, no patch.
+`check-no-datadog.sh` fails on any of them (it also fails on a tracked FILE named `datadog.buildId`,
+and when a scan itself cannot run). `sync-upstream.sh` runs the gate after the patches. Codemod
+features that exist only for them: a rule `paths` regex (resource names like `R.id.icon` are
+generic, so they apply to the debug-widget module only), and for `fileRenames` entries a `paths`
+regex (matched against the repo path), an anchored `regex` (a prefix rename must not match its own
+result) and `includeBinary: true` (only `dd_round`, whose `.png` name is its resource id; every
+other file rename skips binaries). The build-id test asset
+`reliability/core-it/src/main/assets/datadog.buildId` is renamed by its own `fileRenames` rule.
+Simulated sync: zero drift, no patch for the names.
 
 ## Generating these patches — two traps that silently lose fixes
 
