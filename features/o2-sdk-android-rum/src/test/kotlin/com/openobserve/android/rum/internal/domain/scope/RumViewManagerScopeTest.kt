@@ -451,6 +451,21 @@ internal class RumViewManagerScopeTest {
     }
 
     @Test
+    fun `M skip background view W handleEvent { stopped session with pending view }`(forge: Forge) {
+        // Given
+        testedScope.applicationDisplayed = true
+        testedScope.childrenScopes.add(mockChildScope)
+        whenever(mockChildScope.isActive()) doReturn false
+        testedScope.handleEvent(RumRawEvent.StopSession(), fakeOpenObserveContext, mockEventWriteScope, mockWriter)
+
+        // When
+        testedScope.handleEvent(forge.startResourceEvent(), fakeOpenObserveContext, mockEventWriteScope, mockWriter)
+
+        // Then
+        assertThat(testedScope.childrenScopes).containsExactly(mockChildScope)
+    }
+
+    @Test
     fun `M start a bg ViewScope W handleEvent { stopped view, event is relevant }`(
         forge: Forge
     ) {

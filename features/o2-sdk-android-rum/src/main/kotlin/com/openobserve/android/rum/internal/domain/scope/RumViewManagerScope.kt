@@ -131,7 +131,7 @@ internal class RumViewManagerScope(
             lastStoppedViewTime = null
         } else if (event is RumRawEvent.StopSession) {
             stopped = true
-        } else if (childrenScopes.count { it.isActive() } == 0) {
+        } else if (!stopped && childrenScopes.none { it.isActive() }) {
             handleOrphanEvent(event, ooContext, writeScope, writer)
         }
 

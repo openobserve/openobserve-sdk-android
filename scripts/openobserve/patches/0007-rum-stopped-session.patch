@@ -1,0 +1,35 @@
+diff --git a/features/o2-sdk-android-rum/src/main/kotlin/com/openobserve/android/rum/internal/domain/scope/RumViewManagerScope.kt b/features/o2-sdk-android-rum/src/main/kotlin/com/openobserve/android/rum/internal/domain/scope/RumViewManagerScope.kt
+index 8fa26ee1ac..27f876fbef 100644
+--- a/features/o2-sdk-android-rum/src/main/kotlin/com/openobserve/android/rum/internal/domain/scope/RumViewManagerScope.kt
++++ b/features/o2-sdk-android-rum/src/main/kotlin/com/openobserve/android/rum/internal/domain/scope/RumViewManagerScope.kt
+@@ -132,5 +132,5 @@ internal class RumViewManagerScope(
+         } else if (event is RumRawEvent.StopSession) {
+             stopped = true
+-        } else if (childrenScopes.count { it.isActive() } == 0) {
++        } else if (!stopped && childrenScopes.none { it.isActive() }) {
+             handleOrphanEvent(event, ooContext, writeScope, writer)
+         }
+diff --git a/features/o2-sdk-android-rum/src/test/kotlin/com/openobserve/android/rum/internal/domain/scope/RumViewManagerScopeTest.kt b/features/o2-sdk-android-rum/src/test/kotlin/com/openobserve/android/rum/internal/domain/scope/RumViewManagerScopeTest.kt
+index e46a729968..d488295008 100644
+--- a/features/o2-sdk-android-rum/src/test/kotlin/com/openobserve/android/rum/internal/domain/scope/RumViewManagerScopeTest.kt
++++ b/features/o2-sdk-android-rum/src/test/kotlin/com/openobserve/android/rum/internal/domain/scope/RumViewManagerScopeTest.kt
+@@ -451,4 +451,19 @@ internal class RumViewManagerScopeTest {
+     }
+
++    @Test
++    fun `M skip background view W handleEvent { stopped session with pending view }`(forge: Forge) {
++        // Given
++        testedScope.applicationDisplayed = true
++        testedScope.childrenScopes.add(mockChildScope)
++        whenever(mockChildScope.isActive()) doReturn false
++        testedScope.handleEvent(RumRawEvent.StopSession(), fakeOpenObserveContext, mockEventWriteScope, mockWriter)
++
++        // When
++        testedScope.handleEvent(forge.startResourceEvent(), fakeOpenObserveContext, mockEventWriteScope, mockWriter)
++
++        // Then
++        assertThat(testedScope.childrenScopes).containsExactly(mockChildScope)
++    }
++
+     @Test
+     fun `M start a bg ViewScope W handleEvent { stopped view, event is relevant }`(
