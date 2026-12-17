@@ -37,17 +37,18 @@ const keepOursPaths = fs
   .map((l) => l.trim())
   .filter((l) => l && !l.startsWith('#'))
 
+const BINARY_RE = /\.(png|jpg|jpeg|gif|ico|svg|webp|woff2?|ttf|otf|so|a|jar|aar|keystore|bin|zip|pdf)$/i
 const SKIP = [
   /(^|\/)\.git\//,
   /(^|\/)build\//,
   /(^|\/)\.gradle\//,
   /(^|\/)\.idea\//,
   /^scripts\/openobserve\//,
-  /\.(png|jpg|jpeg|gif|ico|svg|webp|woff2?|ttf|otf|so|a|jar|aar|keystore|bin|zip|pdf)$/i,
+  BINARY_RE,
 ]
-// fileRenames still rename binary files (a drawable's NAME is its resource id); only their
-// content is off-limits.
-const SKIP_TREE = SKIP.filter((re) => !re.source.includes('png'))
+// A fileRenames rule renames binary files only when it sets `includeBinary: true` (a drawable's
+// NAME is its resource id); every other rule uses SKIP, so binaries are never renamed by accident.
+const SKIP_TREE = SKIP.filter((re) => re !== BINARY_RE)
 
 function git(args) {
   return execFileSync('git', args, { cwd: ROOT, maxBuffer: 256 * 1024 * 1024 }).toString('utf8')
@@ -187,10 +188,14 @@ let fileMoves = 0
 for (const rule of fileRenames) {
   // `token` = literal substring swap; `regex` = anchored basename regex (use it when the new
   // name still contains the old one, e.g. a prefix, so a re-run cannot rename it twice).
+  // Optional `paths`: only files whose repo path matches; `includeBinary`: also rename binaries.
   const baseRe = rule.regex ? new RegExp(rule.regex) : null
+  const pathRe = rule.paths ? new RegExp(rule.paths) : null
+  const skip = rule.includeBinary ? SKIP_TREE : SKIP
   for (const f of tracked().filter(
-    (x) => !SKIP_TREE.some((re) => re.test(x)) && !keepOursPaths.some((p) => x === p || x.startsWith(`${p}/`))
+    (x) => !skip.some((re) => re.test(x)) && !keepOursPaths.some((p) => x === p || x.startsWith(`${p}/`))
   )) {
+    if (pathRe && !pathRe.test(f)) continue
     const base = path.basename(f)
     if (baseRe ? !baseRe.test(base) : !base.includes(rule.token)) continue
     const newBase = baseRe ? base.replace(baseRe, rule.to) : base.split(rule.token).join(rule.to)

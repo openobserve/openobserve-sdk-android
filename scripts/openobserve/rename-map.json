@@ -34,23 +34,34 @@
       "why": "ABI-validator dump FILES named api/dd-sdk-android-<module>.api (the module DIR was moved by the dd-sdk-android- prefix pathRename, but the .api filename basename is a separate token). Aligns the .api file names with the renamed modules."
     },
     {
+      "token": "datadog.buildId",
+      "to": "openobserve.buildId",
+      "paths": "^reliability/core-it/src/main/assets/",
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. The core-it test asset reliability/core-it/src/main/assets/datadog.buildId must carry the name CoreFeature.BUILD_ID_FILE_NAME reads (InternalSdkCoreTest asserts the build id); the content rule renamed the constant but a file NAME is not content. Scoped to the assets dir so no other file can match."
+    },
+    {
       "token": "dd_round",
       "to": "o2_round",
+      "paths": "^features/o2-sdk-android-rum-debug-widget/",
+      "includeBinary": true,
       "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. drawable-*dpi/dd_round.png -> o2_round.png. A drawable's FILE name is its resource name, so renaming only the references would leave a missing resource. Binary files are renamed too (content is never rewritten)."
     },
     {
       "token": "layout_dd_insights_",
       "to": "layout_o2_insights_",
+      "paths": "^features/o2-sdk-android-rum-debug-widget/",
       "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. layout/layout_dd_insights_overlay.xml and _widget.xml -> layout_o2_insights_*.xml, matching the content rule."
     },
     {
       "regex": "^layout_key_value(\\.xml)$",
       "to": "layout_o2_key_value$1",
+      "paths": "^features/o2-sdk-android-rum-debug-widget/",
       "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. layout/layout_key_value.xml. Anchored regex rather than a token: the new name still contains the old one, so a token swap would rename it again on every run."
     },
     {
       "regex": "^rounded_(grey|white)_background(\\.xml)$",
       "to": "o2_rounded_$1_background$2",
+      "paths": "^features/o2-sdk-android-rum-debug-widget/",
       "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. drawable/rounded_{grey,white}_background.xml. Anchored regex for the same re-run reason as layout_key_value."
     }
   ],
@@ -324,21 +335,24 @@
     {
       "literal": "datadog.buildId",
       "to": "openobserve.buildId",
-      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. build-id asset: written into the APK by the Gradle plugin and read by CoreFeature. Both SDKs read the same asset name, so whichever plugin ran last decided both buildIds and broke symbolication for one backend. Must be released together with the plugin repo's matching rule (GenerateBuildIdTask)."
+      "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. build-id asset: written into the APK by the Gradle plugin and read by CoreFeature. Both SDKs read the same asset name, so whichever plugin ran last decided both buildIds and broke symbolication for one backend. Whatever writes the asset (a future OpenObserve Gradle plugin release, or an app's own build step) must use this name."
     },
     {
       "literal": "layout_dd_insights_",
       "to": "layout_o2_insights_",
+      "paths": "^features/o2-sdk-android-rum-debug-widget/",
       "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. debug-widget layout names (layout_dd_insights_overlay/_widget). Library resources with the same name merge silently (one SDK's file wins). Applies to the name in code, XML and the layout FILE names (see fileRenames)."
     },
     {
       "regex": "\\blayout_key_value\\b",
       "to": "layout_o2_key_value",
+      "paths": "^features/o2-sdk-android-rum-debug-widget/",
       "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. debug-widget layout_key_value, byte-identical to the vendor's resource name. \\b guards re-runs: layout_o2_key_value does not match."
     },
     {
       "literal": "dd_round",
       "to": "o2_round",
+      "paths": "^features/o2-sdk-android-rum-debug-widget/",
       "why": "COEXISTENCE (openobserve/openobserve#18148): this SDK must install and run beside the upstream vendor's SDK in one app. debug-widget drawable dd_round (the FAB icon); referenced from layout XML, and renamed on disk by a fileRenames rule because it is a PNG."
     },
     {
