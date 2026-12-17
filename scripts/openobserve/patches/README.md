@@ -49,6 +49,30 @@ tree restores `0.<upstream-vendor>.pool.ntp.org`, and check-no-datadog.sh then f
   artifactId rather than hardcoding a per-module table means the label cannot drift from the
   coordinate on a future rename.
 
+## 0004-cronet-pin-test-dependency.patch (2 files)
+- **integrations/o2-sdk-android-cronet/build.gradle.kts** — upstream's `testImplementation("<cronet>:+")`
+  floats, so whether `unitTestRelease` (a release gate) compiles depends on what Chromium published
+  that day; it broke when Cronet 500.0.1 appeared. Pinned to the catalog version the module ships
+  against. Not a string swap: it replaces a dependency notation.
+- **ProxyForgeFactory.kt** — upstream's test forged `Proxy` with a fifth `Executor` argument that
+  only existed on the floating version; the shipped signature is `Proxy(scheme, host, port, callback)`.
+  First committed by hand in 1084d5bba8 and reverted by the next sync; this patch makes it permanent.
+
+## CHANGELOG.md is fork-owned
+`CHANGELOG.md` is in `keep-ours.txt`, so a sync keeps the fork's release sections (the top of the
+file) instead of overwriting them. The cost: upstream's own release notes below them stop updating
+at the last sync that was not keep-ours. A patch was rejected because its context is the first lines
+of upstream's file, which change on every upstream release.
+
+## Coexistence renames (#18148) are NOT a patch
+The names that must differ from the upstream vendor's SDK (provider authorities, storage dir,
+prefs file and keys, build-id asset, thread names, debug-widget resources) are all string swaps,
+so they are `rename-map.json` rules (`.provider.datadog.` ... `datadog.buildId`) and
+`check-no-datadog.sh` fails on any of them. Two codemod features exist only for them: a rule
+`paths` regex (resource names like `R.id.icon` are generic, so they apply to the widget module
+only) and `fileRenames` entries with an anchored `regex` (a prefix rename must not match its own
+result) that also rename binary files (`dd_round.png`). Simulated sync: zero drift, no patch.
+
 ## Generating these patches — two traps that silently lose fixes
 
 **1. Do NOT exclude `**/api/**`.** It looks like it targets the generated API surface, but it also

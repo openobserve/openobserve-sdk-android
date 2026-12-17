@@ -11,6 +11,9 @@ LICENSE
 NOTICE
 README.md
 
+# Release notes of the fork. Upstream's own release notes below the fork sections are left as they were at the last sync.
+CHANGELOG.md
+
 # CI + docs are fork-owned (workflows point at OpenObserve repos/registries).
 .github
 

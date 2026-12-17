@@ -55,6 +55,8 @@ cp "$TOOLING/rename-map.json" "$TOOLING/keep-ours.txt" scripts/openobserve/ 2>/d
 node "$TOOLING/rebrand.mjs"
 
 if compgen -G "scripts/openobserve/patches/*.patch" > /dev/null; then
+  # `git apply --3way` reads the index, so untracked/renamed files must be staged first.
+  git add -A
   for p in scripts/openobserve/patches/*.patch; do
     echo "applying $p"
     git apply --3way "$p" || { echo "error: patch $p failed" >&2; exit 2; }

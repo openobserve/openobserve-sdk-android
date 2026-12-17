@@ -1,0 +1,52 @@
+diff --git a/integrations/o2-sdk-android-cronet/build.gradle.kts b/integrations/o2-sdk-android-cronet/build.gradle.kts
+index 1649d7e682..7a1067e940 100644
+--- a/integrations/o2-sdk-android-cronet/build.gradle.kts
++++ b/integrations/o2-sdk-android-cronet/build.gradle.kts
+@@ -56,8 +56,15 @@ dependencies {
+     implementation(project(":features:o2-sdk-android-trace"))
+ 
+     unmock(libs.robolectric)
+-    // Trying to add most recent lib version in order to test the instrumentation, see CronetApiInstrumentationTest
+-    testImplementation("${libs.cronetApi.get().module}:+")
++    // Pinned to the same version the module ships against (see `api(libs.cronetApi)` above).
++    // This was `:+` to exercise the instrumentation against the newest Cronet, but a floating
++    // version makes the build non-reproducible: whether a release succeeds depends on what
++    // Chromium published that morning. It resolved to 500.0.1 against a shipped 141.7340.3
++    // and broke compilation outright -- Proxy's constructor went private and gained
++    // HttpConnectCallback / onBeforeTunnelRequest / onTunnelHeadersReceived.
++    // Testing an API consumers never link against was also the wrong target. If drift
++    // detection is wanted back, it belongs in a scheduled job, not the release path.
++    testImplementation(libs.cronetApi)
+     testImplementation(testFixtures(project(":o2-sdk-android-core")))
+     testImplementation(testFixtures(project(":o2-sdk-android-internal")))
+     testImplementation(testFixtures(project(":features:o2-sdk-android-rum")))
+diff --git a/integrations/o2-sdk-android-cronet/src/test/kotlin/com/openobserve/android/utils/forge/ProxyForgeFactory.kt b/integrations/o2-sdk-android-cronet/src/test/kotlin/com/openobserve/android/utils/forge/ProxyForgeFactory.kt
+index a863170200..b704c7f356 100644
+--- a/integrations/o2-sdk-android-cronet/src/test/kotlin/com/openobserve/android/utils/forge/ProxyForgeFactory.kt
++++ b/integrations/o2-sdk-android-cronet/src/test/kotlin/com/openobserve/android/utils/forge/ProxyForgeFactory.kt
+@@ -8,21 +8,16 @@ package com.openobserve.android.utils.forge
+ import fr.xgouchet.elmyr.Forge
+ import fr.xgouchet.elmyr.ForgeryFactory
+ import org.chromium.net.Proxy
+-import org.mockito.kotlin.any
+-import org.mockito.kotlin.doAnswer
+-import org.mockito.kotlin.mock
+-import java.util.concurrent.Executor
+ 
+ internal class ProxyForgeFactory : ForgeryFactory<Proxy> {
++    // Proxy(scheme, host, port, callback) -- four arguments in the Cronet version this
++    // module ships against. The factory previously passed an Executor as a fifth, which
++    // only ever compiled while the test dependency floated on `:+`; it matched neither
++    // the pinned 141.7340.3 nor the 500.0.1 that float had drifted to.
+     override fun getForgery(forge: Forge) = Proxy(
+         forge.anElementFrom(Proxy.HTTP, Proxy.HTTPS),
+         forge.aString(),
+         forge.anInt(min = 1, max = 65535),
+-        mock<Executor>() {
+-            on { execute(any()) } doAnswer {
+-                it.getArgument<() -> Unit>(0).invoke()
+-            }
+-        },
+         object : Proxy.Callback() {
+ 
+             @Deprecated("Deprecated in Java")
