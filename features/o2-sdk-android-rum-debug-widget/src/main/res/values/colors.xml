@@ -6,12 +6,12 @@
 
 <resources>
     <!-- Light theme colors -->
-    <color name="widget_text">#1A1A1A</color>
-    <color name="vital_bg">#E0E0E0</color>
-    <color name="vital_chart">#AAFF0000</color>
-    <color name="widget_bg">#F5F5F5</color>
-    <color name="timeline_action">#C71585</color>
-    <color name="timeline_slow_frame">#B8860B</color>
-    <color name="timeline_freeze_frame">#CC0000</color>
-    <color name="timeline_resource">#228B22</color>
+    <color name="o2_widget_text">#1A1A1A</color>
+    <color name="o2_vital_bg">#E0E0E0</color>
+    <color name="o2_vital_chart">#AAFF0000</color>
+    <color name="o2_widget_bg">#F5F5F5</color>
+    <color name="o2_timeline_action">#C71585</color>
+    <color name="o2_timeline_slow_frame">#B8860B</color>
+    <color name="o2_timeline_freeze_frame">#CC0000</color>
+    <color name="o2_timeline_resource">#228B22</color>
 </resources>

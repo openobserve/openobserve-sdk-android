@@ -85,6 +85,61 @@ If you use Apollo, use it with the `OkHttpClient` that's been instrumented with 
 
 If you use Kotlin Coroutines, see Datadog's [dedicated library with extensions for RUM](integrations/dd-sdk-android-rum-coroutines/README.md) and with [extensions for Trace](integrations/dd-sdk-android-trace-coroutines/README.md)
 
+## Running beside the Datadog SDK
+
+The OpenObserve SDK and the official Datadog SDK can be installed in the same app. The names
+that were global to the device, the app or the resource merge in both SDKs (listed below) are
+distinct, so the manifest merge produces unique ContentProvider authorities and neither SDK
+reads, uploads or deletes the other's batches or preferences.
+
+**What was verified.** The merged manifest of an app that depends on both SDKs (OpenObserve SDK
+0.2.0 beside `dd-sdk-android` 3.17.0), the unit tests and the compiled constants. Nothing was
+installed or run on a device or an emulator.
+
+What is isolated (the names the two SDKs used to share):
+
+| Area | OpenObserve SDK |
+| --- | --- |
+| ContentProvider authorities | `${applicationId}.provider.openobserve.rum` and `.provider.openobserve.profiling` |
+| Batch storage (`cacheDir`, includes NDK crash files and the ANR marker) | `openobserve-<hash>` |
+| SharedPreferences | `o2_prefs` (keys `o2_profiling_*`) and `O2.INSIGHT_PREFERENCES` |
+| Build-id asset (read by the SDK) | `openobserve.buildId` |
+| Thread names | `openobserve-<context>-thread-N` |
+| Debug-widget Android resources | `o2_`-prefixed (`layout_o2_insights_*`, `o2_round`, `o2_widget_text`, ...) |
+| Packages, native library, WebView bridge, WorkManager names | `com.openobserve.*`, `libopenobserve-ndk.so`, `OpenObserveEventBridge`, `OpenObserveUploadWorker` |
+
+What is still shared, and what to do about it:
+
+- **Logcat tag.** The SDK's internal logger still uses the tag `DD_LOG`
+  (`SdkInternalLogger.kt`), so the two SDKs' internal logs cannot be told apart in logcat.
+- **Tracer configuration.** The embedded tracer's configuration code names process-global
+  `DD_*` environment variables and `dd.*` system properties, but the configuration provider is
+  built with no sources (`ConfigProvider.createDefault()`), so the general tracer settings are not
+  read from them. Only Azure App Services variables are read, which do not exist on Android.
+  This was read from the code, not tested on a device.
+- **Not tested on a device** (taken from how the code is written): **trace headers** (both
+  OkHttp interceptors inject and read the same W3C headers, `traceparent` and `tracestate`, and the
+  later interceptor in the chain overwrites the earlier one; give each SDK a different header
+  style, for example `TracingHeaderType.DATADOG` for the Datadog SDK and
+  `TracingHeaderType.TRACECONTEXT` for this one), **native (NDK) crash reports** (the signal
+  handler and its state are process-global, so enable the NDK crash feature in only one SDK) and
+  **OkHttp resource timings** (an `OkHttpClient` takes a single `eventListenerFactory`, so only
+  one SDK gets the detailed timings per client).
+- **Gradle plugins.** The OpenObserve Gradle plugin has not been released yet. When it is, it
+  registers the same extension and task names as the Datadog plugin, so apply only one of them per
+  module.
+- **Build id and symbolication (mapping files).** SDK 0.2.0 reads the build id from the asset
+  `openobserve.buildId`. The Datadog Gradle plugin writes `datadog.buildId`, which this SDK no
+  longer reads. Beside the Datadog SDK this means: with only the Datadog plugin applied, the
+  OpenObserve SDK reports an empty build id, so OpenObserve cannot match a stack trace to its
+  mapping file (no de-obfuscation); the Datadog SDK is not affected. Whoever writes
+  `openobserve.buildId` (a future OpenObserve Gradle plugin release, or your app's own build step)
+  must use exactly that name.
+- **Upgrading from 0.1.0.** The storage directory and preferences files were renamed, so batches
+  not yet uploaded by 0.1.0 are left in the old directory and not sent. The SDK never deletes the
+  old directory, because another SDK in the same app may own it. The build-id asset name changed
+  too (previous item).
+
 ## Looking up your logs
 
 When you open your console in Datadog, navigate to the [Log Explorer][3]. In the search bar, type `source:android`. This filters your logs to only show the ones coming from Android or Android TV applications.

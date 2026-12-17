@@ -56,46 +56,46 @@ internal class DefaultInsightsOverlay(
 
         if (root == null) {
             val overlayView = activity.layoutInflater.inflate(
-                R.layout.layout_dd_insights_overlay,
+                R.layout.layout_o2_insights_overlay,
                 parent,
                 false
             )
 
             root = overlayView
 
-            viewName = overlayView.findViewById(R.id.view_name)
-            timelineView = overlayView.findViewById<TimelineView>(R.id.timeline)?.apply {
+            viewName = overlayView.findViewById(R.id.o2_view_name)
+            timelineView = overlayView.findViewById<TimelineView>(R.id.o2_timeline)?.apply {
                 setOnClickListener {
                     isPaused = !isPaused
                     setPaused(isPaused)
                 }
             }
 
-            timelineLegend = overlayView.findViewById<TextView>(R.id.timeline_legend)?.apply {
+            timelineLegend = overlayView.findViewById<TextView>(R.id.o2_timeline_legend)?.apply {
                 text = SpannableStringBuilder()
                     .append(SEP)
-                    .appendColored(ACTION, color(R.color.timeline_action)).append(SEP)
-                    .appendColored(RESOURCE, color(R.color.timeline_resource)).append(SEP)
-                    .appendColored(SLOW_FRAME, color(R.color.timeline_slow_frame)).append(SEP)
-                    .appendColored(FROZEN_FRAME, color(R.color.timeline_freeze_frame)).append(SEP)
+                    .appendColored(ACTION, color(R.color.o2_timeline_action)).append(SEP)
+                    .appendColored(RESOURCE, color(R.color.o2_timeline_resource)).append(SEP)
+                    .appendColored(SLOW_FRAME, color(R.color.o2_timeline_slow_frame)).append(SEP)
+                    .appendColored(FROZEN_FRAME, color(R.color.o2_timeline_freeze_frame)).append(SEP)
             }
 
-            fab = overlayView.findViewById(R.id.fab)
-            cpuValue = overlayView.setupChartView(R.id.vital_cpu, "CPU (ticks/s)")
-            vmMemoryValue = overlayView.setupChartView(R.id.vital_mem, "MEM (mb)")
-            nativeMemoryValue = overlayView.setupChartView(R.id.vital_native, "Native (mb)")
+            fab = overlayView.findViewById(R.id.o2_fab)
+            cpuValue = overlayView.setupChartView(R.id.o2_vital_cpu, "CPU (ticks/s)")
+            vmMemoryValue = overlayView.setupChartView(R.id.o2_vital_mem, "MEM (mb)")
+            nativeMemoryValue = overlayView.setupChartView(R.id.o2_vital_native, "Native (mb)")
             threadsValue = overlayView.setupChartView(
-                id = R.id.vital_threads,
+                id = R.id.o2_vital_threads,
                 labelText = "Threads",
                 enableChart = false
             )
             gcValue = overlayView.setupChartView(
-                id = R.id.vital_gc,
+                id = R.id.o2_vital_gc,
                 labelText = "GC (calls/s)",
                 enableChart = false
             )
             slowFrameRate = overlayView.setupChartView(
-                id = R.id.vital_slow_frame_rate,
+                id = R.id.o2_vital_slow_frame_rate,
                 labelText = "SFR (ms/s)",
                 enableChart = false
             )
@@ -106,7 +106,7 @@ internal class DefaultInsightsOverlay(
         val storage = InsightStateStorage(activity)
 
         root?.let { overlayView ->
-            val widgetView = overlayView.findViewById<View>(R.id.insights_widget).apply {
+            val widgetView = overlayView.findViewById<View>(R.id.o2_insights_widget).apply {
                 setOnClickListener {
                     toggleOverlay(storage = storage, showWidget = false, widget = this, fab = fab)
                 }

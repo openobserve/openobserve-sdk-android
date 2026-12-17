@@ -11,8 +11,8 @@ import com.openobserve.android.internal.data.SharedPreferencesStorage
 
 internal object ProfilingStorage {
 
-    internal const val KEY_PROFILING_ENABLED = "dd_profiling_enabled"
-    internal const val KEY_PROFILING_SAMPLE_RATE = "dd_profiling_sample_rate"
+    internal const val KEY_PROFILING_ENABLED = "o2_profiling_enabled"
+    internal const val KEY_PROFILING_SAMPLE_RATE = "o2_profiling_sample_rate"
 
     @Volatile
     internal var sharedPreferencesStorage: SharedPreferencesStorage? = null

@@ -32,7 +32,7 @@ internal class OpenObserveThreadFactoryTest {
         val thread = testedFactory.newThread {}
 
         // Then
-        assertThat(thread.name).isEqualTo("datadog-$fakeNewThreadContext-thread-1")
+        assertThat(thread.name).isEqualTo("openobserve-$fakeNewThreadContext-thread-1")
         assertThat(thread.isDaemon).isFalse()
         assertThat(thread.priority).isEqualTo(Thread.NORM_PRIORITY)
     }
@@ -49,7 +49,7 @@ internal class OpenObserveThreadFactoryTest {
         val thread = testedFactory.newThread {}
 
         // Then
-        assertThat(thread.name).isEqualTo("datadog-$fakeNewThreadContext-thread-2")
+        assertThat(thread.name).isEqualTo("openobserve-$fakeNewThreadContext-thread-2")
         assertThat(thread.isDaemon).isFalse()
         assertThat(thread.priority).isEqualTo(Thread.NORM_PRIORITY)
     }

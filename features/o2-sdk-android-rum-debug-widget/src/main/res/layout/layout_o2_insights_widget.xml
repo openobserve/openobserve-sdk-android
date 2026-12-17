@@ -7,24 +7,24 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/rounded_white_background"
+    android:background="@drawable/o2_rounded_white_background"
     android:elevation="4dp"
     android:orientation="vertical"
     android:padding="8dp">
 
     <ImageView
-        android:id="@+id/icon"
+        android:id="@+id/o2_icon"
         android:layout_width="40dp"
         android:layout_height="40dp"
         android:importantForAccessibility="no"
-        android:src="@drawable/dd_round" />
+        android:src="@drawable/o2_round" />
 
     <!--
         layout_marginTop = (40 - 14) / 2 = 13: icon center
         layout_marginStart = 40 + 8 = 48:  icon + Margin
     -->
     <TextView
-        android:id="@+id/view_name"
+        android:id="@+id/o2_view_name"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="48dp"
@@ -32,7 +32,7 @@
         android:ellipsize="start"
         android:singleLine="true"
         android:includeFontPadding="false"
-        android:textColor="@color/widget_text"
+        android:textColor="@color/o2_widget_text"
         android:textSize="14sp" />
 
     <!--
@@ -48,8 +48,8 @@
         android:orientation="horizontal">
 
         <include
-            android:id="@+id/vital_mem"
-            layout="@layout/layout_key_value"
+            android:id="@+id/o2_vital_mem"
+            layout="@layout/layout_o2_key_value"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginEnd="8dp"
@@ -57,8 +57,8 @@
             android:gravity="center" />
 
         <include
-            android:id="@+id/vital_native"
-            layout="@layout/layout_key_value"
+            android:id="@+id/o2_vital_native"
+            layout="@layout/layout_o2_key_value"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginEnd="8dp"
@@ -66,8 +66,8 @@
             android:gravity="center" />
 
         <include
-            android:id="@+id/vital_gc"
-            layout="@layout/layout_key_value"
+            android:id="@+id/o2_vital_gc"
+            layout="@layout/layout_o2_key_value"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -90,8 +90,8 @@
         android:orientation="horizontal">
 
         <include
-            android:id="@+id/vital_cpu"
-            layout="@layout/layout_key_value"
+            android:id="@+id/o2_vital_cpu"
+            layout="@layout/layout_o2_key_value"
             android:layout_width="0dp"
             android:layout_marginEnd="8dp"
             android:layout_height="match_parent"
@@ -99,8 +99,8 @@
             android:gravity="center" />
 
         <include
-            android:id="@+id/vital_threads"
-            layout="@layout/layout_key_value"
+            android:id="@+id/o2_vital_threads"
+            layout="@layout/layout_o2_key_value"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -108,8 +108,8 @@
             android:gravity="center" />
 
         <include
-            android:id="@+id/vital_slow_frame_rate"
-            layout="@layout/layout_key_value"
+            android:id="@+id/o2_vital_slow_frame_rate"
+            layout="@layout/layout_o2_key_value"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -127,10 +127,10 @@
         offset
     -->
     <com.openobserve.android.insights.internal.widgets.TimelineView
-        android:id="@+id/timeline"
+        android:id="@+id/o2_timeline"
         android:layout_width="match_parent"
         android:layout_height="40dp"
-        android:background="@color/vital_bg"
+        android:background="@color/o2_vital_bg"
         android:layout_marginTop="152dp" />
 
     <!--
@@ -146,11 +146,11 @@
     legend
 -->
     <TextView
-        android:id="@+id/timeline_legend"
+        android:id="@+id/o2_timeline_legend"
         android:layout_marginTop="200dp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="@color/widget_text"
+        android:textColor="@color/o2_widget_text"
         android:gravity="center_horizontal"
         android:textSize="11sp"
 

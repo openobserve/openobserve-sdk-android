@@ -9,7 +9,8 @@
 # Usage: scripts/openobserve/sync-upstream.sh [<commit-ish>]
 #   UPSTREAM_REMOTE (default: upstream), BASE_BRANCH (default: openobserve)
 #
-# Exit: 0 ok/up-to-date, 1 usage/precondition, 2 patch series failed to apply.
+# Exit: 0 ok/up-to-date, 1 usage/precondition, 2 patch series failed to apply,
+# 3 zero-Datadog gate failed after rebrand + patches.
 #
 # NOTE: always follow a sync with a full Gradle + NDK build — the rebrand is
 # mechanical but a missed path/JNI symbol only surfaces at compile/link time.
@@ -55,11 +56,18 @@ cp "$TOOLING/rename-map.json" "$TOOLING/keep-ours.txt" scripts/openobserve/ 2>/d
 node "$TOOLING/rebrand.mjs"
 
 if compgen -G "scripts/openobserve/patches/*.patch" > /dev/null; then
+  # `git apply --3way` reads the index, so untracked/renamed files must be staged first.
+  git add -A
   for p in scripts/openobserve/patches/*.patch; do
     echo "applying $p"
     git apply --3way "$p" || { echo "error: patch $p failed" >&2; exit 2; }
   done
 fi
+
+# Zero-Datadog + coexistence gate (same script publish.sh runs): fail the sync if the codemod and
+# patches left an upstream identity token, a shared name or a `datadog.buildId` file behind.
+git add -A
+bash scripts/openobserve/check-no-datadog.sh || { echo "error: zero-Datadog gate failed after rebrand + patches" >&2; exit 3; }
 
 echo "$TARGET" > scripts/openobserve/UPSTREAM_BASE
 # Apache-2.0 §4 attribution gate: fail the sync if Datadog attribution was erased.

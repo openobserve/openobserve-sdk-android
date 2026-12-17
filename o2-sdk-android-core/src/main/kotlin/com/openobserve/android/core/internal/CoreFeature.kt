@@ -775,7 +775,7 @@ internal class CoreFeature(
 
         internal val NETWORK_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(45)
         private const val CORE_DEFAULT_POOL_SIZE = 1 // Only one thread will be kept alive
-        internal const val OPENOBSERVE_STORAGE_DIR_NAME = "datadog-%s"
+        internal const val OPENOBSERVE_STORAGE_DIR_NAME = "openobserve-%s"
 
         // this is a default source to be used when uploading RUM/Logs/Span data, however there is a
         // possibility to override it which is useful when SDK is used via bridge, say
@@ -788,11 +788,11 @@ internal class CoreFeature(
         internal const val LAST_FATAL_ANR_SENT_FILE_NAME = "last_fatal_anr_sent"
 
         // should be the same as in o2-sdk-android-gradle-plugin
-        internal const val BUILD_ID_FILE_NAME = "datadog.buildId"
+        internal const val BUILD_ID_FILE_NAME = "openobserve.buildId"
         internal const val BUILD_ID_IS_MISSING_INFO_MESSAGE =
-            "Build ID is not found in the application" +
-                " assets. If you are using obfuscation, please use OpenObserve Gradle Plugin 1.13.0" +
-                " or above to be able to de-obfuscate stacktraces."
+            "Build ID is not found in the application assets: the build id asset" +
+                " $BUILD_ID_FILE_NAME is missing. It is written by the OpenObserve Gradle plugin" +
+                " at build time and is needed to de-obfuscate stacktraces."
         internal const val BUILD_ID_READ_ERROR =
             "Failed to read Build ID information, de-obfuscation may not work properly."
 

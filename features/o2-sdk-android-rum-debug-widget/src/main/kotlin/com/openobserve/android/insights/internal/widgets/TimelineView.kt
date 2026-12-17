@@ -33,32 +33,32 @@ internal class TimelineView @JvmOverloads constructor(
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL_AND_STROKE
-        color = color(R.color.widget_text)
+        color = color(R.color.o2_widget_text)
         letterSpacing = LETTER_SPACING
         textSize = px(BASE_TEXT_SIZE_DP)
         strokeWidth = TEXT_STROKE_WIDTH
     }
 
     private val longTaskPaint: Paint
-        get() = paint.apply { color = color(R.color.timeline_freeze_frame) }
+        get() = paint.apply { color = color(R.color.o2_timeline_freeze_frame) }
 
     private val actionsFramesPaint: Paint
-        get() = paint.apply { color = color(R.color.timeline_action) }
+        get() = paint.apply { color = color(R.color.o2_timeline_action) }
 
     private val resourceFramesPaint: Paint
-        get() = paint.apply { color = color(R.color.timeline_resource) }
+        get() = paint.apply { color = color(R.color.o2_timeline_resource) }
 
     private val slowFramesPaint: Paint
-        get() = paint.apply { color = color(R.color.timeline_slow_frame) }
+        get() = paint.apply { color = color(R.color.o2_timeline_slow_frame) }
 
     private val tickPaint: Paint
-        get() = paint.apply { color = color(R.color.vital_bg) }
+        get() = paint.apply { color = color(R.color.o2_vital_bg) }
 
     private val durationPaint: Paint
-        get() = textPaint.apply { color = color(R.color.vital_bg) }
+        get() = textPaint.apply { color = color(R.color.o2_vital_bg) }
 
     private val headerPaint: Paint
-        get() = textPaint.apply { color = color(R.color.widget_text) }
+        get() = textPaint.apply { color = color(R.color.o2_widget_text) }
 
     private val barSize: Float
         get() = width.toFloat() / (maxSize)

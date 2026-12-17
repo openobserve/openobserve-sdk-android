@@ -100,6 +100,6 @@ class SharedPreferencesStorage(appContext: Context) : PreferencesStorage {
     }
 
     internal companion object {
-        internal const val OPENOBSERVE_PREFERENCES_FILE_NAME = "dd_prefs"
+        internal const val OPENOBSERVE_PREFERENCES_FILE_NAME = "o2_prefs"
     }
 }

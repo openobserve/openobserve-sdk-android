@@ -75,14 +75,14 @@ internal class ProfilingStorageTest {
         ProfilingStorage.addProfilingFlag(mockContext, fakeInstanceName)
 
         // Then
-        verify(mockEditor).putStringSet("dd_profiling_enabled", setOf(fakeInstanceName))
+        verify(mockEditor).putStringSet("o2_profiling_enabled", setOf(fakeInstanceName))
         verify(mockEditor).apply()
     }
 
     @Test
     fun `M return true W isProfilingEnabled() {flag is set}`() {
         // Given
-        whenever(mockPrefs.getStringSet("dd_profiling_enabled", emptySet())) doReturn setOf(
+        whenever(mockPrefs.getStringSet("o2_profiling_enabled", emptySet())) doReturn setOf(
             fakeInstanceName
         )
 
@@ -96,7 +96,7 @@ internal class ProfilingStorageTest {
     @Test
     fun `M return false W isProfilingEnabled() {flag is not set}`() {
         // Given
-        whenever(mockPrefs.getString("dd_profiling_enabled", null)) doReturn null
+        whenever(mockPrefs.getString("o2_profiling_enabled", null)) doReturn null
 
         // When
         val actualInstanceName = ProfilingStorage.getProfilingEnabledInstanceNames(mockContext)
@@ -110,14 +110,14 @@ internal class ProfilingStorageTest {
         // Given
         whenever(
             mockPrefs
-                .getStringSet("dd_profiling_enabled", emptySet())
+                .getStringSet("o2_profiling_enabled", emptySet())
         ).doReturn(setOf(fakeInstanceName))
 
         // When
         ProfilingStorage.removeProfilingFlag(mockContext, setOf(fakeInstanceName))
 
         // Then
-        verify(mockEditor).putStringSet("dd_profiling_enabled", emptySet<String>())
+        verify(mockEditor).putStringSet("o2_profiling_enabled", emptySet<String>())
         verify(mockEditor).apply()
     }
 
@@ -126,7 +126,7 @@ internal class ProfilingStorageTest {
         // Given
         whenever(
             mockPrefs
-                .getStringSet("dd_profiling_enabled", null)
+                .getStringSet("o2_profiling_enabled", null)
         ) doReturn setOf(
             fakeInstanceName
         )
@@ -135,7 +135,7 @@ internal class ProfilingStorageTest {
         ProfilingStorage.removeProfilingFlag(mockContext, setOf(otherInstanceName))
 
         // Then
-        verify(mockEditor, never()).putStringSet("dd_profiling_enabled", emptySet<String>())
+        verify(mockEditor, never()).putStringSet("o2_profiling_enabled", emptySet<String>())
     }
 
     @Test
@@ -164,7 +164,7 @@ internal class ProfilingStorageTest {
         // Given
         whenever(
             mockPrefs
-                .getStringSet("dd_profiling_enabled", emptySet<String>())
+                .getStringSet("o2_profiling_enabled", emptySet<String>())
         ) doReturn setOf(
             otherInstanceName
         )
@@ -174,7 +174,7 @@ internal class ProfilingStorageTest {
 
         // Then
         verify(mockEditor).putStringSet(
-            "dd_profiling_enabled",
+            "o2_profiling_enabled",
             setOf(fakeInstanceName, otherInstanceName)
         )
         verify(mockEditor).apply()
@@ -186,14 +186,14 @@ internal class ProfilingStorageTest {
         ProfilingStorage.setSampleRate(mockContext, fakeSampleRate)
 
         // Then
-        verify(mockEditor).putFloat("dd_profiling_sample_rate", fakeSampleRate)
+        verify(mockEditor).putFloat("o2_profiling_sample_rate", fakeSampleRate)
         verify(mockEditor).apply()
     }
 
     @Test
     fun `M get sample rate W getSampleRate() {rate is set}`() {
         // Given
-        whenever(mockPrefs.getFloat("dd_profiling_sample_rate", -1f)) doReturn fakeSampleRate
+        whenever(mockPrefs.getFloat("o2_profiling_sample_rate", -1f)) doReturn fakeSampleRate
 
         // When
         val actualSampleRate = ProfilingStorage.getSampleRate(mockContext)
@@ -205,7 +205,7 @@ internal class ProfilingStorageTest {
     @Test
     fun `M get default sample rate W getSampleRate() {rate is not set}`() {
         // Given
-        whenever(mockPrefs.getFloat("dd_profiling_sample_rate", 0f)) doReturn 0f
+        whenever(mockPrefs.getFloat("o2_profiling_sample_rate", 0f)) doReturn 0f
 
         // When
         val actualSampleRate = ProfilingStorage.getSampleRate(mockContext)
@@ -215,6 +215,6 @@ internal class ProfilingStorageTest {
     }
 
     companion object {
-        internal const val OPENOBSERVE_PREFERENCES_FILE_NAME = "dd_prefs"
+        internal const val OPENOBSERVE_PREFERENCES_FILE_NAME = "o2_prefs"
     }
 }
