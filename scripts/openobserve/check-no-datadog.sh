@@ -10,8 +10,34 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
+# ok1 <cmd...>: run a search command where exit 0 (match) and 1 (no match) are both fine. Exit
+# >= 2 (bad pattern, unreadable file, git failure) or ANY stderr output FAILS the gate. A scan
+# that could not run must never read as "clean": the old `2>/dev/null ... || true` did.
+ok1() {
+  local rc=0 errf
+  errf=$(mktemp)
+  "$@" 2>"$errf" || rc=$?
+  if [ "$rc" -gt 1 ] || [ -s "$errf" ]; then
+    echo "ZERO-DATADOG GATE ERROR — '$1 $2' failed (exit $rc); a scan that cannot run is a failure, not a pass:" >&2
+    head -5 "$errf" >&2
+    rm -f "$errf"
+    exit 2
+  fi
+  rm -f "$errf"
+}
+# scan <ERE> <pathspec>...: grep -nHE over the TRACKED files matching the pathspecs. Not `git grep`:
+# its libc ERE has no `\b`, so every word-boundary pattern below silently matched nothing (checked).
+# The sh wrapper maps grep's exit 1 (no match) to success, so any other exit fails the xargs.
+scan() {
+  local pat=$1
+  shift
+  git ls-files -z -- "$@" | ok1 xargs -0 sh -c 'grep -nHE "$0" "$@" || [ "$?" -eq 1 ]' "$pat"
+}
+ATTRIBUTION='developed at Datadog|Copyright .*Datadog|licensed under'
+
 # Search shipped library source only (not samples/tests/tooling/build).
-PATHS=$(git ls-files 'features/*/src/main/*' 'o2-sdk-android-*/src/main/*' 'integrations/*/src/main/*' 2>/dev/null || true)
+SHIPPED_SPECS=('features/*/src/main/*' 'o2-sdk-android-*/src/main/*' 'integrations/*/src/main/*')
+PATHS=$(git ls-files "${SHIPPED_SPECS[@]}")
 [ -n "$PATHS" ] || { echo "no shipped source found?"; exit 1; }
 
 FAIL=0
@@ -25,7 +51,7 @@ FAIL=0
 # counterpart reported PASS. Android is currently clean here (package dirs follow the
 # renamed `package` declarations, and res/assets carry no Datadog names in shipped
 # modules) — this keeps it that way across upstream syncs.
-PATH_HITS=$(echo "$PATHS" | grep -iE '(^|/)datadog|com/datadog' || true)
+PATH_HITS=$(echo "$PATHS" | ok1 grep -iE '(^|/)datadog|com/datadog')
 if [ -n "$PATH_HITS" ]; then
   echo "ZERO-DATADOG GATE FAILED — Datadog-named PATH in shipped module source:"
   echo "$PATH_HITS" | head -40
@@ -46,11 +72,10 @@ fi
 # `[0-3].datadog.pool.ntp.org`, contacted by DEFAULT on every SDK init via CoreFeature. That went
 # out in the published 0.1.0-alpha1 (as oo-sdk-android-core, the coordinate at the time) and can
 # only be superseded, never recalled. Do not remove.
-HITS=$(echo "$PATHS" | xargs grep -nE \
+HITS=$(scan \
   'com\.datadog|com/datadog|com\.datadoghq|\bDatadog[A-Za-z]|\bDATADOG|datad0g|ddog-gov|\bddtags\b|\bddsource\b|DD-API-KEY|dogstatsd|datadog\.pool|datadog\.[a-z]+\.(org|com|net)' \
-  2>/dev/null \
-  | grep -viE 'developed at Datadog|Copyright .*Datadog|licensed under' \
-  || true)
+  "${SHIPPED_SPECS[@]}" \
+  | ok1 grep -viE "$ATTRIBUTION")
 
 if [ -n "$HITS" ]; then
   echo "ZERO-DATADOG GATE FAILED — Datadog identity token in shipped source CONTENT:"
@@ -72,13 +97,12 @@ fi
 #
 # The bare quoted "datadog" pattern is deliberately included here and NOT above: shipped
 # source legitimately has none, while build tooling is where such literals hide.
-BUILDSRC=$(git ls-files 'buildSrc/**' 2>/dev/null || true)
+BUILDSRC=$(git ls-files 'buildSrc/**')
 if [ -n "$BUILDSRC" ]; then
-  BS_HITS=$(echo "$BUILDSRC" | xargs grep -nE \
+  BS_HITS=$(scan \
     'com\.datadog|com/datadog|com\.datadoghq|\bDatadog[A-Za-z]|\bDATADOG|datad0g|"datadog"' \
-    2>/dev/null \
-    | grep -viE 'developed at Datadog|Copyright .*Datadog|licensed under' \
-    || true)
+    'buildSrc/**' \
+    | ok1 grep -viE "$ATTRIBUTION")
   if [ -n "$BS_HITS" ]; then
     echo "ZERO-DATADOG GATE FAILED — Datadog identity token in buildSrc (breaks the build, not just branding):"
     echo "$BS_HITS" | head -20
@@ -95,25 +119,29 @@ fi
 #   "<vendor>-%s"        -> cacheDir storage dir: same hash input => both SDKs read, upload and
 #                           delete each other's batches.
 #   dd_prefs / dd_profiling_ / DD.* -> SharedPreferences file and keys.
-#   <vendor>.buildId     -> build-id asset written by the Gradle plugin, read by the SDK.
+#   <vendor>.buildId     -> build-id asset name, read by the SDK (a future plugin or an app's own
+#                           build step writes it). A tracked FILE of that name fails the gate too.
 #   "<vendor>-$ctx-..."  -> thread names (indistinguishable in thread dumps and ANR traces).
 #   debug-widget resource names -> library resource merge silently picks one SDK's layout/colors.
 # These tokens are invisible to every other pattern here (bare lowercase, no uppercase letter,
 # no `hq`). Scanned in tests too, which pin the same strings. Manifests, res/ and assets/ are
 # covered because the pathspecs above match across directories.
 COEX_PAT='provider\.datadog|"datadog-(%s|\$|\(|[a-z])|startsWith\("datadog"\)|\bdd_prefs\b|\bdd_profiling_|"DD\.[A-Z_]+"|datadog\.buildId'
-COEX_FILES=$(git ls-files 'features/*/src/*' 'o2-sdk-android-*/src/*' 'integrations/*/src/*' 'reliability/*/src/*' 'instrumented/*/src/*' 2>/dev/null || true)
-COEX_HITS=$(echo "$COEX_FILES" | xargs grep -nE "$COEX_PAT" 2>/dev/null \
-  | grep -viE 'developed at Datadog|Copyright .*Datadog|licensed under' \
-  || true)
+COEX_SPECS=('features/*/src/*' 'o2-sdk-android-*/src/*' 'integrations/*/src/*' 'reliability/*/src/*' 'instrumented/*/src/*')
+COEX_HITS=$(scan "$COEX_PAT" "${COEX_SPECS[@]}" | ok1 grep -viE "$ATTRIBUTION")
+# A tracked FILE NAME `datadog.buildId` anywhere (the asset is renamed by a fileRenames rule, so a
+# surviving one means the sync or the codemod missed it; the SDK reads openobserve.buildId).
+BUILD_ID_FILES=$(git ls-files | awk -F/ '$NF == "datadog.buildId"')
+COEX_HITS=$(printf '%s\n%s' "$COEX_HITS" "$BUILD_ID_FILES" | sed '/^$/d')
 # Debug-widget resource names, with their reference forms and file names.
 WIDGET_RES='widget_text|widget_bg|vital_bg|vital_chart|timeline_(action|slow_frame|freeze_frame|resource|legend)|timeline|rounded_(grey|white)_background|fab|icon|insights_widget|view_name|vital_(cpu|gc|mem|native|slow_frame_rate|threads)'
-WIDGET_FILES=$(git ls-files 'features/*rum-debug-widget/src/*' 2>/dev/null || true)
+WIDGET_SPEC='features/*rum-debug-widget/src/*'
+WIDGET_FILES=$(git ls-files "$WIDGET_SPEC")
 if [ -n "$WIDGET_FILES" ]; then
-  RES_HITS=$(echo "$WIDGET_FILES" | xargs grep -nE \
+  RES_HITS=$(scan \
     "(R\.(id|color|drawable)\.|@\+?(id|color|drawable)/|<color name=\")($WIDGET_RES)\b|dd_round|layout_dd_insights|layout_key_value" \
-    2>/dev/null || true)
-  RES_PATHS=$(echo "$WIDGET_FILES" | grep -E '(^|/)(dd_round|layout_dd_insights_|layout_key_value|rounded_(grey|white)_background)' || true)
+    "$WIDGET_SPEC")
+  RES_PATHS=$(echo "$WIDGET_FILES" | ok1 grep -E '(^|/)(dd_round|layout_dd_insights_|layout_key_value|rounded_(grey|white)_background)')
   COEX_HITS=$(printf '%s\n%s\n%s' "$COEX_HITS" "$RES_HITS" "$RES_PATHS" | sed '/^$/d')
 fi
 if [ -n "$COEX_HITS" ]; then
