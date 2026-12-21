@@ -22,8 +22,8 @@ interactive.
       - Android: `CENTRAL_PUBLISHER_USERNAME`, `CENTRAL_PUBLISHER_PASSWORD` (Central user token)
         + `GPG_PRIVATE_KEY` (ASCII-armored), `GPG_PASSWORD` (Maven Central requires signing;
         publish the public key to `keys.openpgp.org`).
-      - iOS: `pod trunk register you@openobserve.ai 'OpenObserve'` (email-verified) →
-        stores a trunk token; or `COCOAPODS_TRUNK_TOKEN`.
+      - iOS: none for releases since 2026-12-02 (CocoaPods Trunk is read-only; releases are a
+        git tag for Swift Package Manager). The trunk token only applies to older pods.
       - RN: publish under the `@openobserve` npm org → `npm login` / `NPM_TOKEN`.
 - [ ] **Team ownership** (so releases aren't tied to one person): add members to the
       Sonatype namespace, `pod trunk add-owner <Pod> <email>` per pod, and the npm org team.
@@ -50,7 +50,11 @@ Toolchain: **JDK 17 (NOT 21)**, Android SDK, a valid NDK (`sdkmanager --install 
 > ```
 Maven resolves transitively, so module order doesn't matter.
 
-### 2. iOS → CocoaPods  (in parallel with Android)
+### 2. iOS → git tag / SPM  (in parallel with Android)
+> CocoaPods Trunk stopped accepting new podspecs on 2026-12-02, so `pod trunk push` fails.
+> Ship a git tag for Swift Package Manager and run `publish.sh` in its SPM-only mode
+> (`--spm-only`). The trunk commands below only apply to older versions.
+
 ```bash
 cd openobserve-sdk-ios
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
@@ -68,8 +72,8 @@ The script pushes pods **in dependency order — `OpenObserveInternal` first**.
 [`RELEASING.md` in `openobserve-react-native-rum`](https://github.com/openobserve/openobserve-react-native-rum/blob/openobserve/RELEASING.md),
 which is the authoritative procedure.** Summarised here only so the order is visible:
 
-1. Confirm every native pin **resolves** — Maven `.pom` *and* `.aar` return 200, and all 10
-   pods answer on the trunk API. A publish script reporting success is not evidence: iOS
+1. Confirm every native pin **resolves** — Maven `.pom` *and* `.aar` return 200, and the iOS
+   git tag resolves through Swift Package Manager (trunk no longer takes new versions). A publish script reporting success is not evidence: iOS
    `publish.sh` has exited 0 with 2 of 10 pods pushed, because `pod trunk push` prints
    `🎉 Congrats` once per pod.
 2. Stamp the version in **five** places — the 10 `package.json` `"version"` fields, the 4

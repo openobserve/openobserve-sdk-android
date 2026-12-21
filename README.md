@@ -125,6 +125,13 @@ What is still shared, and what to do about it:
   handler and its state are process-global, so enable the NDK crash feature in only one SDK) and
   **OkHttp resource timings** (an `OkHttpClient` takes a single `eventListenerFactory`, so only
   one SDK gets the detailed timings per client).
+- **Long tasks.** Android keeps one main-looper message logger per process
+  (`Looper.setMessageLogging`), and each SDK installs its own, so the SDK that starts last receives
+  the long tasks and the earlier one records none. Start the SDK whose long tasks you need last.
+  This SDK does not chain to a logger that was installed before it.
+- **Web view tracking.** The page side must be `@openobserve/browser-rum` 0.4.4 or later, which
+  looks for the `OpenObserveEventBridge` that this SDK registers. Earlier versions look for the
+  other SDK's bridge name, so the page's events reach that SDK only.
 - **Gradle plugins.** The OpenObserve Gradle plugin has not been released yet. When it is, it
   registers the same extension and task names as the Datadog plugin, so apply only one of them per
   module.
@@ -135,10 +142,15 @@ What is still shared, and what to do about it:
   mapping file (no de-obfuscation); the Datadog SDK is not affected. Whoever writes
   `openobserve.buildId` (a future OpenObserve Gradle plugin release, or your app's own build step)
   must use exactly that name.
-- **Upgrading from 0.1.0.** The storage directory and preferences files were renamed, so batches
-  not yet uploaded by 0.1.0 are left in the old directory and not sent. The SDK never deletes the
-  old directory, because another SDK in the same app may own it. The build-id asset name changed
-  too (previous item).
+- **Upgrading from 0.1.0.** 0.1.0 stored its batches in `cacheDir/datadog-<hash>`, the same
+  directory name the Datadog SDK uses, and `<hash>` is the same for the default instance and the
+  same site. 0.2.0 and later use `openobserve-<hash>`, so after the update this SDK no longer
+  reads the old directory and never sends what 0.1.0 had not uploaded. If the Datadog SDK runs in
+  the same app with the same instance name and site, it finds those 0.1.0 batches in its own
+  directory and uploads them to Datadog once. The files carry no owner marker, so this SDK cannot
+  tell its own from the other SDK's and does not touch the directory. Before updating from 0.1.0,
+  let the app go online until the 0.1.0 data is uploaded, or call `OpenObserve.clearAllData()` in
+  the last 0.1.0 build. The build-id asset name changed too (previous item).
 
 ## Looking up your logs
 

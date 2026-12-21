@@ -1,3 +1,11 @@
+# 0.2.1 / unreleased (OpenObserve fork)
+
+* [BUGFIX] A stopped session no longer starts a new background view for an event that arrives with a pending view (openobserve/openobserve#18197). The fix is already on this branch (patch `0007-rum-stopped-session.patch`) but was not in 0.2.0; `RumViewManagerScopeTest` covers it.
+* [DOCS] Upgrading from 0.1.0: 0.1.0 stored batches in `cacheDir/datadog-<hash>`, the directory the Datadog SDK uses. If that SDK runs in the same app with the same instance name and site, it uploads the unsent 0.1.0 batches to Datadog once after the update. This SDK never sends them and cannot move them, because the files carry no owner marker. To avoid it, let the 0.1.0 build upload its data, or call `OpenObserve.clearAllData()` before updating. This corrects the 0.2.0 note below, which said the batches stay in an "old directory" that only this SDK used (openobserve/openobserve#18347).
+* [DOCS] Long tasks: Android keeps one main-looper message logger per process, so the SDK that starts last receives long tasks and an earlier one records none. Start the SDK whose long tasks you need last.
+* [DOCS] Web view tracking needs `@openobserve/browser-rum` 0.4.4 or later on the page.
+* [MAINTENANCE] `RELEASING.md`: CocoaPods Trunk no longer accepts new versions, so iOS releases ship as a git tag for Swift Package Manager.
+
 # 0.2.0 / 2026-12-17 (OpenObserve fork)
 
 This SDK reads the build id from the asset `openobserve.buildId`. The OpenObserve Gradle plugin has not been released yet, so nothing in this release writes that asset: whoever writes it (a future plugin release, or an app's own build step) must use that name. The Datadog Gradle plugin writes `datadog.buildId`, which this SDK no longer reads, so an app that only applies the Datadog plugin has an empty build id in OpenObserve data and OpenObserve cannot match a stack trace to its mapping file.
