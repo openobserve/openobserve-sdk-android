@@ -117,14 +117,23 @@ What is still shared, and what to do about it:
   built with no sources (`ConfigProvider.createDefault()`), so the general tracer settings are not
   read from them. Only Azure App Services variables are read, which do not exist on Android.
   This was read from the code, not tested on a device.
-- **Not tested on a device** (taken from how the code is written): **trace headers** (both
-  OkHttp interceptors inject and read the same W3C headers, `traceparent` and `tracestate`, and the
-  later interceptor in the chain overwrites the earlier one; give each SDK a different header
-  style, for example `TracingHeaderType.DATADOG` for the Datadog SDK and
-  `TracingHeaderType.TRACECONTEXT` for this one), **native (NDK) crash reports** (the signal
-  handler and its state are process-global, so enable the NDK crash feature in only one SDK) and
-  **OkHttp resource timings** (an `OkHttpClient` takes a single `eventListenerFactory`, so only
-  one SDK gets the detailed timings per client).
+- **Not tested on a device** (taken from how the code is written): **trace headers**,
+  **native (NDK) crash reports** (the signal handler and its state are process-global, so enable
+  the NDK crash feature in only one SDK) and **OkHttp resource timings** (an `OkHttpClient` takes a
+  single `eventListenerFactory`, so only one SDK gets the detailed timings per client).
+- **Trace headers.** From 0.2.1 this SDK's OkHttp interceptors only write the header styles
+  configured for the request's host and no longer delete other styles. A unit test with a
+  `MockWebServer` and two interceptors of this SDK on one client (one `TracingHeaderType.OPENOBSERVE`,
+  which writes the same `x-datadog-*` headers as the other SDK's `DATADOG` style, and one
+  `TracingHeaderType.TRACECONTEXT`, in either order) shows both header sets reaching the server. The other SDK's released interceptor was not run: from its
+  code, it deletes the styles that are not in its own set, so it can remove our `traceparent` and
+  `tracestate` when it runs after ours. Add the OpenObserve interceptor last in the chain, and
+  configure the other SDK with `TracingHeaderType.TRACECONTEXT` as well as its own style, or accept
+  that it may remove ours. When both SDKs use `TRACECONTEXT`, the later interceptor's `traceparent`
+  and `tracestate` replace the earlier one's, so a request carries one trace. Check the headers
+  your server receives.
+- **Java crash handler.** Stopping this SDK (`OpenObserve.stopInstance`) no longer removes a crash
+  handler that another SDK installed after it.
 - **Long tasks.** Android keeps one main-looper message logger per process
   (`Looper.setMessageLogging`), and each SDK installs its own, so the SDK that starts last receives
   the long tasks and the earlier one records none. Start the SDK whose long tasks you need last.
