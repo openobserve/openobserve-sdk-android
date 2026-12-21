@@ -15,6 +15,7 @@ internal class CrashReportsFeature(private val sdkCore: FeatureSdkCore) : Featur
 
     internal val initialized = AtomicBoolean(false)
     internal var originalUncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
+    private var exceptionHandler: OpenObserveExceptionHandler? = null
 
     // region Feature
 
@@ -38,14 +39,20 @@ internal class CrashReportsFeature(private val sdkCore: FeatureSdkCore) : Featur
         appContext: Context
     ) {
         originalUncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
-        OpenObserveExceptionHandler(
+        exceptionHandler = OpenObserveExceptionHandler(
             sdkCore = sdkCore,
             appContext = appContext
-        ).register()
+        ).also { it.register() }
     }
 
+    // Another SDK may have chained on top of our handler; restoring would drop it.
     private fun resetOriginalExceptionHandler() {
-        Thread.setDefaultUncaughtExceptionHandler(originalUncaughtExceptionHandler)
+        val ours = exceptionHandler
+        if (ours != null && Thread.getDefaultUncaughtExceptionHandler() !== ours) {
+            ours.disable()
+        } else {
+            Thread.setDefaultUncaughtExceptionHandler(originalUncaughtExceptionHandler)
+        }
     }
 
     // endregion

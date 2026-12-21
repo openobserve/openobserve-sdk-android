@@ -1,0 +1,112 @@
+diff --git a/o2-sdk-android-core/src/main/kotlin/com/openobserve/android/error/internal/CrashReportsFeature.kt b/o2-sdk-android-core/src/main/kotlin/com/openobserve/android/error/internal/CrashReportsFeature.kt
+index 947f5b6ec1..9920c10cbc 100644
+--- a/o2-sdk-android-core/src/main/kotlin/com/openobserve/android/error/internal/CrashReportsFeature.kt
++++ b/o2-sdk-android-core/src/main/kotlin/com/openobserve/android/error/internal/CrashReportsFeature.kt
+@@ -15,6 +15,7 @@ internal class CrashReportsFeature(private val sdkCore: FeatureSdkCore) : Featur
+ 
+     internal val initialized = AtomicBoolean(false)
+     internal var originalUncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
++    private var exceptionHandler: OpenObserveExceptionHandler? = null
+ 
+     // region Feature
+ 
+@@ -38,14 +39,20 @@ internal class CrashReportsFeature(private val sdkCore: FeatureSdkCore) : Featur
+         appContext: Context
+     ) {
+         originalUncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
+-        OpenObserveExceptionHandler(
++        exceptionHandler = OpenObserveExceptionHandler(
+             sdkCore = sdkCore,
+             appContext = appContext
+-        ).register()
++        ).also { it.register() }
+     }
+ 
++    // Another SDK may have chained on top of our handler; restoring would drop it.
+     private fun resetOriginalExceptionHandler() {
+-        Thread.setDefaultUncaughtExceptionHandler(originalUncaughtExceptionHandler)
++        val ours = exceptionHandler
++        if (ours != null && Thread.getDefaultUncaughtExceptionHandler() !== ours) {
++            ours.disable()
++        } else {
++            Thread.setDefaultUncaughtExceptionHandler(originalUncaughtExceptionHandler)
++        }
+     }
+ 
+     // endregion
+diff --git a/o2-sdk-android-core/src/main/kotlin/com/openobserve/android/error/internal/OpenObserveExceptionHandler.kt b/o2-sdk-android-core/src/main/kotlin/com/openobserve/android/error/internal/OpenObserveExceptionHandler.kt
+index ecf762c4e4..188fad5fae 100644
+--- a/o2-sdk-android-core/src/main/kotlin/com/openobserve/android/error/internal/OpenObserveExceptionHandler.kt
++++ b/o2-sdk-android-core/src/main/kotlin/com/openobserve/android/error/internal/OpenObserveExceptionHandler.kt
+@@ -29,9 +29,16 @@ internal class OpenObserveExceptionHandler(
+     private val contextRef = WeakReference(appContext)
+     private var previousHandler: Thread.UncaughtExceptionHandler? = null
+ 
++    @Volatile
++    private var enabled = true
++
+     // region Thread.UncaughtExceptionHandler
+ 
+     override fun uncaughtException(t: Thread, e: Throwable) {
++        if (!enabled) {
++            previousHandler?.uncaughtException(t, e)
++            return
++        }
+         val threads = getThreadDumps(t, e)
+ 
+         // write a RUM Error too
+@@ -87,6 +94,10 @@ internal class OpenObserveExceptionHandler(
+         Thread.setDefaultUncaughtExceptionHandler(this)
+     }
+ 
++    fun disable() {
++        enabled = false
++    }
++
+     // endregion
+ 
+     // region Internal
+diff --git a/o2-sdk-android-core/src/test/kotlin/com/openobserve/android/error/internal/CrashReportsFeatureTest.kt b/o2-sdk-android-core/src/test/kotlin/com/openobserve/android/error/internal/CrashReportsFeatureTest.kt
+index 0eb8b94bbb..bd889dc290 100644
+--- a/o2-sdk-android-core/src/test/kotlin/com/openobserve/android/error/internal/CrashReportsFeatureTest.kt
++++ b/o2-sdk-android-core/src/test/kotlin/com/openobserve/android/error/internal/CrashReportsFeatureTest.kt
+@@ -24,7 +24,10 @@ import org.junit.jupiter.api.extension.Extensions
+ import org.mockito.Mock
+ import org.mockito.junit.jupiter.MockitoExtension
+ import org.mockito.junit.jupiter.MockitoSettings
++import org.mockito.kotlin.any
+ import org.mockito.kotlin.mock
++import org.mockito.kotlin.never
++import org.mockito.kotlin.verify
+ import org.mockito.quality.Strictness
+ 
+ @Extensions(
+@@ -81,6 +84,28 @@ internal class CrashReportsFeatureTest {
+         assertThat(finalHandler).isSameAs(mockOriginalHandler)
+     }
+ 
++    @Test
++    fun `M keep chained handler and delegate only W onStop() {another handler on top}`() {
++        // Given
++        val mockOriginalHandler: Thread.UncaughtExceptionHandler = mock()
++        val mockOtherHandler: Thread.UncaughtExceptionHandler = mock()
++        val thread = Thread.currentThread()
++        val error = RuntimeException("boom")
++        Thread.setDefaultUncaughtExceptionHandler(mockOriginalHandler)
++        testedFeature.onInitialize(appContext.mockInstance)
++        val ourHandler = Thread.getDefaultUncaughtExceptionHandler()
++        Thread.setDefaultUncaughtExceptionHandler(mockOtherHandler)
++
++        // When
++        testedFeature.onStop()
++        ourHandler?.uncaughtException(thread, error)
++
++        // Then
++        assertThat(Thread.getDefaultUncaughtExceptionHandler()).isSameAs(mockOtherHandler)
++        verify(mockOriginalHandler).uncaughtException(thread, error)
++        verify(mockSdkCore, never()).getFeature(any())
++    }
++
+     companion object {
+         val appContext = ApplicationContextTestConfiguration(Application::class.java)
+ 

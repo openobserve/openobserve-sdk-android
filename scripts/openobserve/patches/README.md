@@ -72,6 +72,13 @@ tree restores `0.<upstream-vendor>.pool.ntp.org`, and check-no-datadog.sh then f
   build-id asset name / missing-info message carry no vendor name. Flip one constant to check it
   fails.
 
+## 0008-crash-handler-stop.patch (3 files, #18347)
+- **CrashReportsFeature + OpenObserveExceptionHandler** — `onStop()` put back the handler that was
+  the default when the SDK started, which silently uninstalled any handler another SDK had chained
+  on top of ours. It now restores only when ours is still the default; otherwise the handler is
+  disabled and only calls the handler it replaced. New logic, not a string swap. The test
+  (`CrashReportsFeatureTest`) is in the patch because upstream's file is replaced on a sync.
+
 ## CHANGELOG.md is fork-owned
 `CHANGELOG.md` is in `keep-ours.txt`, so a sync keeps the fork's release sections (the top of the
 file) instead of overwriting them. The cost: upstream's own release notes below them stop updating
