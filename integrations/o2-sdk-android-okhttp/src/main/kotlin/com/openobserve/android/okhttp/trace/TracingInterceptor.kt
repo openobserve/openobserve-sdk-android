@@ -603,22 +603,16 @@ internal constructor(
                     OPENOBSERVE_SPAN_ID_HEADER,
                     OPENOBSERVE_ORIGIN_HEADER -> if (tracingHeaderTypes.contains(TracingHeaderType.OPENOBSERVE)) {
                         carrier.replaceHeader(key, value)
-                    } else {
-                        carrier.removeHeader(key)
                     }
 
                     B3_HEADER_KEY -> if (tracingHeaderTypes.contains(TracingHeaderType.B3)) {
                         carrier.replaceHeader(key, value)
-                    } else {
-                        carrier.removeHeader(key)
                     }
 
                     B3M_SPAN_ID_KEY,
                     B3M_TRACE_ID_KEY,
                     B3M_SAMPLING_PRIORITY_KEY -> if (tracingHeaderTypes.contains(TracingHeaderType.B3MULTI)) {
                         carrier.replaceHeader(key, value)
-                    } else {
-                        carrier.removeHeader(key)
                     }
 
                     W3C_BAGGAGE_KEY -> carrier.replaceHeader(
@@ -632,8 +626,6 @@ internal constructor(
                     W3C_TRACEPARENT_KEY,
                     W3C_TRACESTATE_KEY -> if (tracingHeaderTypes.contains(TracingHeaderType.TRACECONTEXT)) {
                         carrier.replaceHeader(key, value)
-                    } else {
-                        carrier.removeHeader(key)
                     }
 
                     else -> carrier.replaceHeader(key, value)

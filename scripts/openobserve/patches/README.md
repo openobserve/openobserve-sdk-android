@@ -87,6 +87,15 @@ tree restores `0.<upstream-vendor>.pool.ntp.org`, and check-no-datadog.sh then f
   (`isRecording = false`) and re-enables it on the next `intercept()`. The tests
   (`WindowCallbackInterceptorTest`) are in the patch.
 
+## 0010-tracing-keep-foreign-headers.patch (5 files, #18347)
+- **OpenObservePropagationHelper + TracingInterceptor** — when injecting into a sampled request, the
+  tracer callback removed every header style that was not in the request's header types. That deleted
+  headers another SDK's interceptor had already set (for example its `x-<vendor>-*` headers when this
+  SDK was set to `TRACECONTEXT`). The callback now ignores styles outside the set. The not-sampled path
+  and `removeAllTracingHeaders` (redirects) are unchanged. Upstream's tests asserted the removal; they
+  are inverted here, and `TracingHeaderTypePropagationTest` gains two tests with two interceptors on
+  one client.
+
 ## CHANGELOG.md is fork-owned
 `CHANGELOG.md` is in `keep-ours.txt`, so a sync keeps the fork's release sections (the top of the
 file) instead of overwriting them. The cost: upstream's own release notes below them stop updating

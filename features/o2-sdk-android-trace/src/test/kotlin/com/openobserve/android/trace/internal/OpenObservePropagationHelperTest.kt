@@ -633,7 +633,7 @@ internal class OpenObservePropagationHelperTest {
 
     @ParameterizedTest
     @MethodSource("ooHeaderKeys")
-    fun `M remove OpenObserve headers W propagateSampledHeaders() {no OPENOBSERVE header type}`(
+    fun `M leave OpenObserve headers untouched W propagateSampledHeaders() {no OPENOBSERVE header type}`(
         headerKey: String
     ) {
         // Given
@@ -645,7 +645,7 @@ internal class OpenObservePropagationHelperTest {
         testedHelper.propagateSampledHeaders(mockRequestModifier, mockTracer, mockSpan, tracingHeaderTypes)
 
         // Then
-        verify(mockRequestModifier).removeHeader(headerKey)
+        verify(mockRequestModifier, never()).removeHeader(headerKey)
         verify(mockRequestModifier, never()).replaceHeader(eq(headerKey), any())
     }
 
@@ -664,7 +664,7 @@ internal class OpenObservePropagationHelperTest {
     }
 
     @Test
-    fun `M remove B3 header W propagateSampledHeaders() {no B3 header type}`() {
+    fun `M leave B3 header untouched W propagateSampledHeaders() {no B3 header type}`() {
         // Given
         val tracingHeaderTypes = setOf(TracingHeaderType.OPENOBSERVE)
         val fakeValue = "test-b3-value"
@@ -674,7 +674,25 @@ internal class OpenObservePropagationHelperTest {
         testedHelper.propagateSampledHeaders(mockRequestModifier, mockTracer, mockSpan, tracingHeaderTypes)
 
         // Then
-        verify(mockRequestModifier).removeHeader(B3HttpCodec.B3_KEY)
+        verify(mockRequestModifier, never()).removeHeader(B3HttpCodec.B3_KEY)
+        verify(mockRequestModifier, never()).replaceHeader(eq(B3HttpCodec.B3_KEY), any())
+    }
+
+    @ParameterizedTest
+    @MethodSource("b3MultiHeaderKeys")
+    fun `M leave B3Multi headers untouched W propagateSampledHeaders() {no B3MULTI header type}`(
+        headerKey: String
+    ) {
+        // Given
+        val tracingHeaderTypes = setOf(TracingHeaderType.OPENOBSERVE)
+        setupInjectorCallback(headerKey, "test-value")
+
+        // When
+        testedHelper.propagateSampledHeaders(mockRequestModifier, mockTracer, mockSpan, tracingHeaderTypes)
+
+        // Then
+        verify(mockRequestModifier, never()).removeHeader(headerKey)
+        verify(mockRequestModifier, never()).replaceHeader(eq(headerKey), any())
     }
 
     @ParameterizedTest
@@ -713,7 +731,7 @@ internal class OpenObservePropagationHelperTest {
 
     @ParameterizedTest
     @MethodSource("w3cHeaderKeys")
-    fun `M remove W3C headers W propagateSampledHeaders() {no TRACECONTEXT header type}`(
+    fun `M leave W3C headers untouched W propagateSampledHeaders() {no TRACECONTEXT header type}`(
         headerKey: String
     ) {
         // Given
@@ -725,7 +743,8 @@ internal class OpenObservePropagationHelperTest {
         testedHelper.propagateSampledHeaders(mockRequestModifier, mockTracer, mockSpan, tracingHeaderTypes)
 
         // Then
-        verify(mockRequestModifier).removeHeader(headerKey)
+        verify(mockRequestModifier, never()).removeHeader(headerKey)
+        verify(mockRequestModifier, never()).replaceHeader(eq(headerKey), any())
     }
 
     @Test

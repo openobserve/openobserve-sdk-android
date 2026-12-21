@@ -1,0 +1,244 @@
+diff --git a/features/o2-sdk-android-trace/src/main/kotlin/com/openobserve/android/trace/internal/OpenObservePropagationHelper.kt b/features/o2-sdk-android-trace/src/main/kotlin/com/openobserve/android/trace/internal/OpenObservePropagationHelper.kt
+index 4f925d7195..6358fea574 100644
+--- a/features/o2-sdk-android-trace/src/main/kotlin/com/openobserve/android/trace/internal/OpenObservePropagationHelper.kt
++++ b/features/o2-sdk-android-trace/src/main/kotlin/com/openobserve/android/trace/internal/OpenObservePropagationHelper.kt
+@@ -152,22 +152,16 @@ class OpenObservePropagationHelper internal constructor() {
+                 OpenObserveHttpCodec.OPENOBSERVE_TAGS_KEY,
+                 OpenObserveHttpCodec.SAMPLING_PRIORITY_KEY -> if (tracingHeaderTypes.contains(TracingHeaderType.OPENOBSERVE)) {
+                     carrier.replaceHeader(key, value)
+-                } else {
+-                    carrier.removeHeader(key)
+                 }
+ 
+                 B3HttpCodec.B3_KEY -> if (tracingHeaderTypes.contains(TracingHeaderType.B3)) {
+                     carrier.replaceHeader(key, value)
+-                } else {
+-                    carrier.removeHeader(key)
+                 }
+ 
+                 B3HttpCodec.SPAN_ID_KEY,
+                 B3HttpCodec.TRACE_ID_KEY,
+                 B3HttpCodec.SAMPLING_PRIORITY_KEY -> if (tracingHeaderTypes.contains(TracingHeaderType.B3MULTI)) {
+                     carrier.replaceHeader(key, value)
+-                } else {
+-                    carrier.removeHeader(key)
+                 }
+ 
+                 W3CHttpCodec.BAGGAGE_KEY -> carrier.replaceHeader(
+@@ -181,8 +175,6 @@ class OpenObservePropagationHelper internal constructor() {
+                 W3CHttpCodec.TRACE_PARENT_KEY,
+                 W3CHttpCodec.TRACE_STATE_KEY -> if (tracingHeaderTypes.contains(TracingHeaderType.TRACECONTEXT)) {
+                     carrier.replaceHeader(key, value)
+-                } else {
+-                    carrier.removeHeader(key)
+                 }
+ 
+                 else -> carrier.replaceHeader(key, value)
+diff --git a/features/o2-sdk-android-trace/src/test/kotlin/com/openobserve/android/trace/internal/OpenObservePropagationHelperTest.kt b/features/o2-sdk-android-trace/src/test/kotlin/com/openobserve/android/trace/internal/OpenObservePropagationHelperTest.kt
+index 035005d803..0f072ef223 100644
+--- a/features/o2-sdk-android-trace/src/test/kotlin/com/openobserve/android/trace/internal/OpenObservePropagationHelperTest.kt
++++ b/features/o2-sdk-android-trace/src/test/kotlin/com/openobserve/android/trace/internal/OpenObservePropagationHelperTest.kt
+@@ -633,7 +633,7 @@ internal class OpenObservePropagationHelperTest {
+ 
+     @ParameterizedTest
+     @MethodSource("ooHeaderKeys")
+-    fun `M remove OpenObserve headers W propagateSampledHeaders() {no OPENOBSERVE header type}`(
++    fun `M leave OpenObserve headers untouched W propagateSampledHeaders() {no OPENOBSERVE header type}`(
+         headerKey: String
+     ) {
+         // Given
+@@ -645,7 +645,7 @@ internal class OpenObservePropagationHelperTest {
+         testedHelper.propagateSampledHeaders(mockRequestModifier, mockTracer, mockSpan, tracingHeaderTypes)
+ 
+         // Then
+-        verify(mockRequestModifier).removeHeader(headerKey)
++        verify(mockRequestModifier, never()).removeHeader(headerKey)
+         verify(mockRequestModifier, never()).replaceHeader(eq(headerKey), any())
+     }
+ 
+@@ -664,7 +664,7 @@ internal class OpenObservePropagationHelperTest {
+     }
+ 
+     @Test
+-    fun `M remove B3 header W propagateSampledHeaders() {no B3 header type}`() {
++    fun `M leave B3 header untouched W propagateSampledHeaders() {no B3 header type}`() {
+         // Given
+         val tracingHeaderTypes = setOf(TracingHeaderType.OPENOBSERVE)
+         val fakeValue = "test-b3-value"
+@@ -674,7 +674,25 @@ internal class OpenObservePropagationHelperTest {
+         testedHelper.propagateSampledHeaders(mockRequestModifier, mockTracer, mockSpan, tracingHeaderTypes)
+ 
+         // Then
+-        verify(mockRequestModifier).removeHeader(B3HttpCodec.B3_KEY)
++        verify(mockRequestModifier, never()).removeHeader(B3HttpCodec.B3_KEY)
++        verify(mockRequestModifier, never()).replaceHeader(eq(B3HttpCodec.B3_KEY), any())
++    }
++
++    @ParameterizedTest
++    @MethodSource("b3MultiHeaderKeys")
++    fun `M leave B3Multi headers untouched W propagateSampledHeaders() {no B3MULTI header type}`(
++        headerKey: String
++    ) {
++        // Given
++        val tracingHeaderTypes = setOf(TracingHeaderType.OPENOBSERVE)
++        setupInjectorCallback(headerKey, "test-value")
++
++        // When
++        testedHelper.propagateSampledHeaders(mockRequestModifier, mockTracer, mockSpan, tracingHeaderTypes)
++
++        // Then
++        verify(mockRequestModifier, never()).removeHeader(headerKey)
++        verify(mockRequestModifier, never()).replaceHeader(eq(headerKey), any())
+     }
+ 
+     @ParameterizedTest
+@@ -713,7 +731,7 @@ internal class OpenObservePropagationHelperTest {
+ 
+     @ParameterizedTest
+     @MethodSource("w3cHeaderKeys")
+-    fun `M remove W3C headers W propagateSampledHeaders() {no TRACECONTEXT header type}`(
++    fun `M leave W3C headers untouched W propagateSampledHeaders() {no TRACECONTEXT header type}`(
+         headerKey: String
+     ) {
+         // Given
+@@ -725,7 +743,8 @@ internal class OpenObservePropagationHelperTest {
+         testedHelper.propagateSampledHeaders(mockRequestModifier, mockTracer, mockSpan, tracingHeaderTypes)
+ 
+         // Then
+-        verify(mockRequestModifier).removeHeader(headerKey)
++        verify(mockRequestModifier, never()).removeHeader(headerKey)
++        verify(mockRequestModifier, never()).replaceHeader(eq(headerKey), any())
+     }
+ 
+     @Test
+diff --git a/integrations/o2-sdk-android-okhttp/src/main/kotlin/com/openobserve/android/okhttp/trace/TracingInterceptor.kt b/integrations/o2-sdk-android-okhttp/src/main/kotlin/com/openobserve/android/okhttp/trace/TracingInterceptor.kt
+index 2e8ed529d6..ea3810085b 100644
+--- a/integrations/o2-sdk-android-okhttp/src/main/kotlin/com/openobserve/android/okhttp/trace/TracingInterceptor.kt
++++ b/integrations/o2-sdk-android-okhttp/src/main/kotlin/com/openobserve/android/okhttp/trace/TracingInterceptor.kt
+@@ -603,22 +603,16 @@ internal constructor(
+                     OPENOBSERVE_SPAN_ID_HEADER,
+                     OPENOBSERVE_ORIGIN_HEADER -> if (tracingHeaderTypes.contains(TracingHeaderType.OPENOBSERVE)) {
+                         carrier.replaceHeader(key, value)
+-                    } else {
+-                        carrier.removeHeader(key)
+                     }
+ 
+                     B3_HEADER_KEY -> if (tracingHeaderTypes.contains(TracingHeaderType.B3)) {
+                         carrier.replaceHeader(key, value)
+-                    } else {
+-                        carrier.removeHeader(key)
+                     }
+ 
+                     B3M_SPAN_ID_KEY,
+                     B3M_TRACE_ID_KEY,
+                     B3M_SAMPLING_PRIORITY_KEY -> if (tracingHeaderTypes.contains(TracingHeaderType.B3MULTI)) {
+                         carrier.replaceHeader(key, value)
+-                    } else {
+-                        carrier.removeHeader(key)
+                     }
+ 
+                     W3C_BAGGAGE_KEY -> carrier.replaceHeader(
+@@ -632,8 +626,6 @@ internal constructor(
+                     W3C_TRACEPARENT_KEY,
+                     W3C_TRACESTATE_KEY -> if (tracingHeaderTypes.contains(TracingHeaderType.TRACECONTEXT)) {
+                         carrier.replaceHeader(key, value)
+-                    } else {
+-                        carrier.removeHeader(key)
+                     }
+ 
+                     else -> carrier.replaceHeader(key, value)
+diff --git a/integrations/o2-sdk-android-okhttp/src/test/kotlin/com/openobserve/android/okhttp/trace/TracingInterceptorTest.kt b/integrations/o2-sdk-android-okhttp/src/test/kotlin/com/openobserve/android/okhttp/trace/TracingInterceptorTest.kt
+index a903407b0d..9d068a7529 100644
+--- a/integrations/o2-sdk-android-okhttp/src/test/kotlin/com/openobserve/android/okhttp/trace/TracingInterceptorTest.kt
++++ b/integrations/o2-sdk-android-okhttp/src/test/kotlin/com/openobserve/android/okhttp/trace/TracingInterceptorTest.kt
+@@ -739,6 +739,30 @@ internal open class TracingInterceptorTest {
+         }
+     }
+ 
++    @Test
++    fun `M keep foreign tracing header W intercept() {style not in the host header types}`(
++        @StringForgery(type = StringForgeryType.HEXADECIMAL) foreignValue: String,
++        @StringForgery(type = StringForgeryType.HEXADECIMAL) value: String
++    ) {
++        // Given
++        val key = TracingInterceptor.OPENOBSERVE_SPAN_ID_HEADER
++        fakeRequest = fakeRequest.newBuilder().addHeader(key, foreignValue).build()
++        stubChain(mockChain)
++        whenever(mockResolver.isFirstPartyUrl(fakeUrl.toHttpUrl())).thenReturn(true)
++        whenever(mockResolver.headerTypesForUrl(fakeUrl.toHttpUrl()))
++            .thenReturn(setOf(TracingHeaderType.TRACECONTEXT))
++        mockPropagation.wheneverInjectThenValueToHeaders(key, value)
++
++        // When
++        testedInterceptor.intercept(mockChain)
++
++        // Then
++        argumentCaptor<Request> {
++            verify(mockChain).proceed(capture())
++            assertThat(firstValue.headers(key)).containsOnly(foreignValue)
++        }
++    }
++
+     @Test
+     fun `M replace existing tracing header W intercept() {global known host}`(
+         @StringForgery key: String,
+diff --git a/reliability/single-fit/okhttp/src/test/kotlin/com/openobserve/android/okhttp/TracingHeaderTypePropagationTest.kt b/reliability/single-fit/okhttp/src/test/kotlin/com/openobserve/android/okhttp/TracingHeaderTypePropagationTest.kt
+index 4a9d8e06f6..1d6bcb488c 100644
+--- a/reliability/single-fit/okhttp/src/test/kotlin/com/openobserve/android/okhttp/TracingHeaderTypePropagationTest.kt
++++ b/reliability/single-fit/okhttp/src/test/kotlin/com/openobserve/android/okhttp/TracingHeaderTypePropagationTest.kt
+@@ -98,8 +98,55 @@ class TracingHeaderTypePropagationTest {
+         )
+     }
+ 
++    @Test
++    fun `M keep both header styles W two interceptors with different styles {other style first}`() {
++        verifyBothStylesReachServer(
++            first = TracingHeaderType.OPENOBSERVE,
++            second = TracingHeaderType.TRACECONTEXT
++        )
++    }
++
++    @Test
++    fun `M keep both header styles W two interceptors with different styles {other style last}`() {
++        verifyBothStylesReachServer(
++            first = TracingHeaderType.TRACECONTEXT,
++            second = TracingHeaderType.OPENOBSERVE
++        )
++    }
++
+     // region utilities
+ 
++    private fun verifyBothStylesReachServer(first: TracingHeaderType, second: TracingHeaderType) {
++        // Given
++        mockServer.enqueue(MockResponse())
++        mockServer.start()
++        val tracer = OpenObserveTracing.newTracerBuilder(stubSdkCore)
++            .withTracingHeadersTypes(setOf(first, second))
++            .withSampleRate(100.0)
++            .build()
++        GlobalOpenObserveTracer.registerIfAbsent(tracer)
++        val client = OkHttpClient.Builder()
++            .addInterceptor(tracingInterceptorFor(first))
++            .addInterceptor(tracingInterceptorFor(second))
++            .build()
++
++        // When
++        client.newCall(Request.Builder().url(mockServer.url("/")).build()).execute()
++
++        // Then
++        val recordedRequest = mockServer.takeRequest()
++        listOf(HEADER_DD_TRACE_ID, HEADER_DD_PARENT_ID, HEADER_TRACEPARENT).forEach { header ->
++            assertThat(recordedRequest.getHeader(header)).describedAs(header).isNotEmpty()
++        }
++    }
++
++    private fun tracingInterceptorFor(headerType: TracingHeaderType) =
++        TracingInterceptor.Builder(mapOf(mockServer.hostName to setOf(headerType)))
++            .setTraceContextInjection(TraceContextInjection.ALL)
++            .setSdkInstanceName(stubSdkCore.name)
++            .build()
++
++
+     private fun verifyHeadersInjected(
+         headerType: TracingHeaderType,
+         vararg expectedHeaders: String

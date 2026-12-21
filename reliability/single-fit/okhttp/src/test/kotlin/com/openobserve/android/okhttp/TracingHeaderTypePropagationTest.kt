@@ -98,7 +98,54 @@ class TracingHeaderTypePropagationTest {
         )
     }
 
+    @Test
+    fun `M keep both header styles W two interceptors with different styles {other style first}`() {
+        verifyBothStylesReachServer(
+            first = TracingHeaderType.OPENOBSERVE,
+            second = TracingHeaderType.TRACECONTEXT
+        )
+    }
+
+    @Test
+    fun `M keep both header styles W two interceptors with different styles {other style last}`() {
+        verifyBothStylesReachServer(
+            first = TracingHeaderType.TRACECONTEXT,
+            second = TracingHeaderType.OPENOBSERVE
+        )
+    }
+
     // region utilities
+
+    private fun verifyBothStylesReachServer(first: TracingHeaderType, second: TracingHeaderType) {
+        // Given
+        mockServer.enqueue(MockResponse())
+        mockServer.start()
+        val tracer = OpenObserveTracing.newTracerBuilder(stubSdkCore)
+            .withTracingHeadersTypes(setOf(first, second))
+            .withSampleRate(100.0)
+            .build()
+        GlobalOpenObserveTracer.registerIfAbsent(tracer)
+        val client = OkHttpClient.Builder()
+            .addInterceptor(tracingInterceptorFor(first))
+            .addInterceptor(tracingInterceptorFor(second))
+            .build()
+
+        // When
+        client.newCall(Request.Builder().url(mockServer.url("/")).build()).execute()
+
+        // Then
+        val recordedRequest = mockServer.takeRequest()
+        listOf(HEADER_DD_TRACE_ID, HEADER_DD_PARENT_ID, HEADER_TRACEPARENT).forEach { header ->
+            assertThat(recordedRequest.getHeader(header)).describedAs(header).isNotEmpty()
+        }
+    }
+
+    private fun tracingInterceptorFor(headerType: TracingHeaderType) =
+        TracingInterceptor.Builder(mapOf(mockServer.hostName to setOf(headerType)))
+            .setTraceContextInjection(TraceContextInjection.ALL)
+            .setSdkInstanceName(stubSdkCore.name)
+            .build()
+
 
     private fun verifyHeadersInjected(
         headerType: TracingHeaderType,
