@@ -79,6 +79,14 @@ tree restores `0.<upstream-vendor>.pool.ntp.org`, and check-no-datadog.sh then f
   disabled and only calls the handler it replaced. New logic, not a string swap. The test
   (`CrashReportsFeatureTest`) is in the patch because upstream's file is replaced on a sync.
 
+## 0009-session-replay-wrap-once.patch (3 files, #18347)
+- **WindowCallbackInterceptor + RecorderWindowCallback** — `intercept()` wrapped the window callback
+  on every return to the foreground. When another SDK had wrapped on top, `stopIntercepting()` could
+  not unwrap ours, so each resume stacked another recorder and every tap was recorded N times. The
+  interceptor now keeps one wrapper per window and, when it cannot unwrap it, mutes it
+  (`isRecording = false`) and re-enables it on the next `intercept()`. The tests
+  (`WindowCallbackInterceptorTest`) are in the patch.
+
 ## CHANGELOG.md is fork-owned
 `CHANGELOG.md` is in `keep-ours.txt`, so a sync keeps the fork's release sections (the top of the
 file) instead of overwriting them. The cost: upstream's own release notes below them stop updating

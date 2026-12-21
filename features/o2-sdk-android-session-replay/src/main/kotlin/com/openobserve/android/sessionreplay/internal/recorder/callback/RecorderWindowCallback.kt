@@ -53,10 +53,16 @@ internal class RecorderWindowCallback(
     private var lastPerformedFlushTimeInNs: Long = timeProvider.getDeviceElapsedTimeNanos()
     private var shouldRecordMotion: Boolean = false
 
+    @Volatile
+    internal var isRecording: Boolean = true
+
     // region Window.Callback
 
     @MainThread
     override fun dispatchTouchEvent(event: MotionEvent?): Boolean {
+        if (!isRecording) {
+            return super.dispatchTouchEvent(event)
+        }
         if (event != null) {
             if (event.action == MotionEvent.ACTION_DOWN) {
                 val touchLocation = Point(event.x.toInt(), event.y.toInt())
@@ -92,7 +98,7 @@ internal class RecorderWindowCallback(
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
-        val rootViews = windowInspector.getGlobalWindowViews(internalLogger)
+        val rootViews = if (isRecording) windowInspector.getGlobalWindowViews(internalLogger) else emptyList()
         if (rootViews.isNotEmpty()) {
             // a new window was added or removed so we stop recording the previous root views
             // and we start recording the new ones.
