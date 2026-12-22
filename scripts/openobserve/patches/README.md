@@ -21,7 +21,7 @@ Fixes found by the publish dry-run. Each is something no string rule can do:
   WebViewRumEventMapper) — the `\.dd` rule needs a leading dot.
 - **`ooSpanContext` -> `openObserveSpanContext`** (OkHttpExt, OtelTracerBuilderProviderTest) —
   the getter renamed via Datadog->OpenObserve, the usages via datadog->oo. Two rules, one name.
-- **`"dd.configuration"` -> `"oo.configuration"`** (DeserializedViewEventAssert) — a field-path
+- **`"dd.configuration"` -> `"o2.configuration"`** (DeserializedViewEventAssert) — a field-path
   STRING literal; missing it silently un-ignored a field and looked like flaky tests.
 
 ## 0002-alpha2-privacy-fixes.patch (6 files)

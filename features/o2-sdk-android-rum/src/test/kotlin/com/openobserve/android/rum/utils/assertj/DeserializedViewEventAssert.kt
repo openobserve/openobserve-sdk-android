@@ -21,7 +21,7 @@ internal class DeserializedViewEventAssert(actual: ViewEvent) :
     fun isEqualTo(expected: ViewEvent): DeserializedViewEventAssert {
         assertThat(actual)
             .usingRecursiveComparison()
-            .ignoringFields("context", "usr", "account", "view", "device", "oo.configuration")
+            .ignoringFields("context", "usr", "account", "view", "device", "o2.configuration")
             .isEqualTo(expected)
         assertConfigurationEquals(actual.o2.configuration, expected.o2.configuration)
         assertThat(actual.view)
