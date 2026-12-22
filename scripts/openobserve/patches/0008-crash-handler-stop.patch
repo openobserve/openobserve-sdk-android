@@ -67,7 +67,7 @@ index ecf762c4e4..188fad5fae 100644
  
      // region Internal
 diff --git a/o2-sdk-android-core/src/test/kotlin/com/openobserve/android/error/internal/CrashReportsFeatureTest.kt b/o2-sdk-android-core/src/test/kotlin/com/openobserve/android/error/internal/CrashReportsFeatureTest.kt
-index 0eb8b94bbb..bd889dc290 100644
+index 0eb8b94bbb..8036841b7c 100644
 --- a/o2-sdk-android-core/src/test/kotlin/com/openobserve/android/error/internal/CrashReportsFeatureTest.kt
 +++ b/o2-sdk-android-core/src/test/kotlin/com/openobserve/android/error/internal/CrashReportsFeatureTest.kt
 @@ -24,7 +24,10 @@ import org.junit.jupiter.api.extension.Extensions
@@ -81,7 +81,7 @@ index 0eb8b94bbb..bd889dc290 100644
  import org.mockito.quality.Strictness
  
  @Extensions(
-@@ -81,6 +84,28 @@ internal class CrashReportsFeatureTest {
+@@ -81,6 +84,53 @@ internal class CrashReportsFeatureTest {
          assertThat(finalHandler).isSameAs(mockOriginalHandler)
      }
  
@@ -105,6 +105,31 @@ index 0eb8b94bbb..bd889dc290 100644
 +        assertThat(Thread.getDefaultUncaughtExceptionHandler()).isSameAs(mockOtherHandler)
 +        verify(mockOriginalHandler).uncaughtException(thread, error)
 +        verify(mockSdkCore, never()).getFeature(any())
++    }
++
++    @Test
++    fun `M register a new handler and restore the chained one W restart after onStop() {another handler on top}`() {
++        // Given
++        val mockOtherHandler: Thread.UncaughtExceptionHandler = mock()
++        testedFeature.onInitialize(appContext.mockInstance)
++        val firstHandler = Thread.getDefaultUncaughtExceptionHandler()
++        Thread.setDefaultUncaughtExceptionHandler(mockOtherHandler)
++        testedFeature.onStop()
++        val restartedFeature = CrashReportsFeature(mockSdkCore)
++
++        // When
++        restartedFeature.onInitialize(appContext.mockInstance)
++
++        // Then
++        val restartedHandler = Thread.getDefaultUncaughtExceptionHandler()
++        assertThat(restartedHandler).isInstanceOf(OpenObserveExceptionHandler::class.java)
++        assertThat(restartedHandler).isNotSameAs(firstHandler)
++
++        // When
++        restartedFeature.onStop()
++
++        // Then
++        assertThat(Thread.getDefaultUncaughtExceptionHandler()).isSameAs(mockOtherHandler)
 +    }
 +
      companion object {

@@ -106,6 +106,31 @@ internal class CrashReportsFeatureTest {
         verify(mockSdkCore, never()).getFeature(any())
     }
 
+    @Test
+    fun `M register a new handler and restore the chained one W restart after onStop() {another handler on top}`() {
+        // Given
+        val mockOtherHandler: Thread.UncaughtExceptionHandler = mock()
+        testedFeature.onInitialize(appContext.mockInstance)
+        val firstHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler(mockOtherHandler)
+        testedFeature.onStop()
+        val restartedFeature = CrashReportsFeature(mockSdkCore)
+
+        // When
+        restartedFeature.onInitialize(appContext.mockInstance)
+
+        // Then
+        val restartedHandler = Thread.getDefaultUncaughtExceptionHandler()
+        assertThat(restartedHandler).isInstanceOf(OpenObserveExceptionHandler::class.java)
+        assertThat(restartedHandler).isNotSameAs(firstHandler)
+
+        // When
+        restartedFeature.onStop()
+
+        // Then
+        assertThat(Thread.getDefaultUncaughtExceptionHandler()).isSameAs(mockOtherHandler)
+    }
+
     companion object {
         val appContext = ApplicationContextTestConfiguration(Application::class.java)
 
