@@ -220,6 +220,45 @@ internal class RecorderWindowCallbackTest {
     }
 
     @Test
+    fun `M log the exception and consume the event W wrappedCallback throws { null parameter + not recording }`() {
+        // Given
+        val mockEvent: MotionEvent = mock()
+        testedWindowCallback.isRecording = false
+        whenever(mockWrappedCallback.dispatchTouchEvent(mockEvent)).thenAnswer {
+            Intrinsics.checkNotNullParameter(
+                null,
+                "event"
+            )
+        }
+
+        // When
+        val result = testedWindowCallback.dispatchTouchEvent(mockEvent)
+
+        // Then
+        assertThat(result).isTrue()
+        mockInternalLogger.verifyLog(
+            InternalLogger.Level.ERROR,
+            InternalLogger.Target.MAINTAINER,
+            RecorderWindowCallback.FAIL_TO_PROCESS_MOTION_EVENT_ERROR_MESSAGE,
+            throwableClass = NullPointerException::class.java
+        )
+        assertThat(testedWindowCallback.pointerInteractions).isEmpty()
+    }
+
+    @Test
+    fun `M propagate the exception W wrappedCallback throws { not recording }`(@Forgery fakeException: Exception) {
+        // Given
+        val mockEvent: MotionEvent = mock()
+        testedWindowCallback.isRecording = false
+        whenever(mockWrappedCallback.dispatchTouchEvent(mockEvent)).thenThrow(fakeException)
+
+        // When + Then
+        val exceptionCaught =
+            assertThrows<Exception> { testedWindowCallback.dispatchTouchEvent(mockEvent) }
+        assertThat(exceptionCaught).isSameAs(fakeException)
+    }
+
+    @Test
     fun `M do nothing W onTouchEvent { event is null }`() {
         // When
         testedWindowCallback.dispatchTouchEvent(null)

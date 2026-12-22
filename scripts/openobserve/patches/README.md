@@ -97,8 +97,10 @@ tree restores `0.<upstream-vendor>.pool.ntp.org`, and check-no-datadog.sh then f
 - **OpenObservePropagationHelper + TracingInterceptor** — when injecting into a sampled request, the
   tracer callback removed every header style that was not in the request's header types. That deleted
   headers another SDK's interceptor had already set (for example its `x-<vendor>-*` headers when this
-  SDK was set to `TRACECONTEXT`). The callback now ignores styles outside the set. The not-sampled path
-  and `removeAllTracingHeaders` (redirects) are unchanged. Upstream's tests asserted the removal; they
+  SDK was set to `TRACECONTEXT`). The callback now ignores styles outside the set. With `TraceContextInjection.ALL`, a request that
+  is not sampled now replaces only the headers of the host's own styles (the tracer callback used to
+  delete every style it emits). With `SAMPLED` it still removes the host's own styles, which are the
+  same style as ours. `removeAllTracingHeaders` (redirects) is unchanged. Upstream's tests asserted the removal; they
   are inverted here, and `TracingHeaderTypePropagationTest` gains two tests with two interceptors on
   one client.
 

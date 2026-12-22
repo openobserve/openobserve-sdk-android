@@ -498,7 +498,6 @@ internal constructor(
                 span.context(),
                 requestBuilder
             ) { carrier, key, value ->
-                carrier.removeHeader(key)
                 when (key) {
                     OPENOBSERVE_LEAST_SIGNIFICANT_64_BITS_TRACE_ID_HEADER,
                     OPENOBSERVE_TAGS_HEADER,

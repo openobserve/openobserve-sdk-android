@@ -319,6 +319,33 @@ internal class WindowCallbackInterceptorTest {
         assertThat(ours.isRecording).isTrue()
     }
 
+    @Test
+    fun `M mute ours and wrap once W stopIntercepting(windows) then intercept() {another wrapper buried ours}`() {
+        // Given
+        val window = aWindowWithRealCallback()
+        testedInterceptor.intercept(listOf(window), mockActivity)
+        val ours = window.callback as RecorderWindowCallback
+        val foreign = ForeignWrapper(ours)
+        window.callback = foreign
+
+        // When
+        testedInterceptor.stopIntercepting(listOf(window))
+
+        // Then
+        assertThat(ours.isRecording).isFalse()
+        assertThat(window.callback).isSameAs(foreign)
+
+        // When
+        repeat(2) {
+            testedInterceptor.stopIntercepting(listOf(window))
+            testedInterceptor.intercept(listOf(window), mockActivity)
+        }
+
+        // Then
+        assertThat(ours.isRecording).isTrue()
+        assertThat(countRecorderCallbacks(window.callback)).isEqualTo(1)
+    }
+
     // region Internal
 
     private fun aWindowWithRealCallback(): Window {

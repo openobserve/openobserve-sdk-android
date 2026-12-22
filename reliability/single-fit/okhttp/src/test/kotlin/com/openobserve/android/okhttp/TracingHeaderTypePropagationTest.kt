@@ -21,10 +21,12 @@ import com.openobserve.tools.unit.getStaticValue
 import fr.xgouchet.elmyr.Forge
 import fr.xgouchet.elmyr.junit5.ForgeConfiguration
 import fr.xgouchet.elmyr.junit5.ForgeExtension
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -114,7 +116,118 @@ class TracingHeaderTypePropagationTest {
         )
     }
 
+    @Test
+    fun `M keep other style headers W not sampled request {ALL injection, other style written first}`() {
+        // Given
+        val foreign = mapOf(
+            HEADER_TRACEPARENT to "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00",
+            HEADER_TRACESTATE to "vendor=1",
+            HEADER_B3 to "0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-0"
+        )
+
+        // When
+        val recordedRequest = executeWithForeignHeaders(
+            foreign,
+            hostType = TracingHeaderType.OPENOBSERVE,
+            injection = TraceContextInjection.ALL
+        )
+
+        // Then
+        foreign.forEach { (header, value) ->
+            assertThat(recordedRequest.headers.values(header)).describedAs(header).containsExactly(value)
+        }
+        assertThat(recordedRequest.getHeader(HEADER_DD_TRACE_ID)).isNotEmpty()
+    }
+
+    @Test
+    fun `M keep other style headers W not sampled request {SAMPLED injection, other style written first}`() {
+        // Given
+        val foreign = mapOf(
+            HEADER_DD_TRACE_ID to "1234",
+            HEADER_DD_PARENT_ID to "5678",
+            HEADER_DD_SAMPLING_PRIORITY to "0",
+            HEADER_B3 to "0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-0"
+        )
+
+        // When
+        val recordedRequest = executeWithForeignHeaders(
+            foreign,
+            hostType = TracingHeaderType.TRACECONTEXT,
+            injection = TraceContextInjection.SAMPLED
+        )
+
+        // Then
+        foreign.forEach { (header, value) ->
+            assertThat(recordedRequest.headers.values(header)).describedAs(header).containsExactly(value)
+        }
+    }
+
+    @Test
+    fun `M drop same style headers W not sampled request {SAMPLED injection, same style written first}`() {
+        // Given
+        val foreignTraceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+
+        // When
+        val recordedRequest = executeWithForeignHeaders(
+            mapOf(HEADER_TRACEPARENT to foreignTraceparent),
+            hostType = TracingHeaderType.TRACECONTEXT,
+            injection = TraceContextInjection.SAMPLED
+        )
+
+        // Then
+        assertThat(recordedRequest.headers.values(HEADER_TRACEPARENT)).isEmpty()
+    }
+
+    @Test
+    fun `M replace the other SDK traceparent W not sampled request {ALL injection, same style}`() {
+        // Given
+        val foreignTraceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+
+        // When
+        val recordedRequest = executeWithForeignHeaders(
+            mapOf(HEADER_TRACEPARENT to foreignTraceparent),
+            hostType = TracingHeaderType.TRACECONTEXT,
+            injection = TraceContextInjection.ALL
+        )
+
+        // Then
+        assertThat(recordedRequest.headers.values(HEADER_TRACEPARENT))
+            .hasSize(1)
+            .doesNotContain(foreignTraceparent)
+    }
+
     // region utilities
+
+    private fun executeWithForeignHeaders(
+        foreignHeaders: Map<String, String>,
+        hostType: TracingHeaderType,
+        injection: TraceContextInjection
+    ): RecordedRequest {
+        mockServer.enqueue(MockResponse())
+        mockServer.start()
+        val tracer = OpenObserveTracing.newTracerBuilder(stubSdkCore)
+            .withTracingHeadersTypes(TracingHeaderType.values().toSet())
+            .withSampleRate(100.0)
+            .build()
+        GlobalOpenObserveTracer.registerIfAbsent(tracer)
+        val foreignInterceptor = Interceptor { chain ->
+            val builder = chain.request().newBuilder()
+            foreignHeaders.forEach { (key, value) -> builder.addHeader(key, value) }
+            chain.proceed(builder.build())
+        }
+        val client = OkHttpClient.Builder()
+            .addInterceptor(foreignInterceptor)
+            .addInterceptor(
+                TracingInterceptor.Builder(mapOf(mockServer.hostName to setOf(hostType)))
+                    .setTraceContextInjection(injection)
+                    .setSdkInstanceName(stubSdkCore.name)
+                    .build()
+            )
+            .build()
+
+        client.newCall(Request.Builder().url(mockServer.url("/")).build()).execute()
+        return mockServer.takeRequest()
+    }
 
     private fun verifyBothStylesReachServer(first: TracingHeaderType, second: TracingHeaderType) {
         // Given

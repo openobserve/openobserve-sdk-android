@@ -60,32 +60,8 @@ internal class RecorderWindowCallback(
 
     @MainThread
     override fun dispatchTouchEvent(event: MotionEvent?): Boolean {
-        if (!isRecording) {
-            return super.dispatchTouchEvent(event)
-        }
-        if (event != null) {
-            if (event.action == MotionEvent.ACTION_DOWN) {
-                val touchLocation = Point(event.x.toInt(), event.y.toInt())
-                shouldRecordMotion = touchPrivacyManager.shouldRecordTouch(touchLocation)
-            }
-
-            if (shouldRecordMotion) {
-                // we copy it and delegate it to the gesture detector for analysis
-                @Suppress("UnsafeThirdPartyFunctionCall") // internal safe call
-                val copy = copyEvent(event)
-                try {
-                    handleEvent(copy)
-                } finally {
-                    copy.recycle()
-                }
-            }
-        } else {
-            internalLogger.log(
-                InternalLogger.Level.ERROR,
-                InternalLogger.Target.USER,
-                { MOTION_EVENT_WAS_NULL_ERROR_MESSAGE },
-                null
-            )
+        if (isRecording) {
+            recordTouchEvent(event)
         }
 
         @Suppress("SwallowedException")
@@ -115,6 +91,34 @@ internal class RecorderWindowCallback(
     // endregion
 
     // region Internal
+
+    @MainThread
+    private fun recordTouchEvent(event: MotionEvent?) {
+        if (event != null) {
+            if (event.action == MotionEvent.ACTION_DOWN) {
+                val touchLocation = Point(event.x.toInt(), event.y.toInt())
+                shouldRecordMotion = touchPrivacyManager.shouldRecordTouch(touchLocation)
+            }
+
+            if (shouldRecordMotion) {
+                // we copy it and delegate it to the gesture detector for analysis
+                @Suppress("UnsafeThirdPartyFunctionCall") // internal safe call
+                val copy = copyEvent(event)
+                try {
+                    handleEvent(copy)
+                } finally {
+                    copy.recycle()
+                }
+            }
+        } else {
+            internalLogger.log(
+                InternalLogger.Level.ERROR,
+                InternalLogger.Target.USER,
+                { MOTION_EVENT_WAS_NULL_ERROR_MESSAGE },
+                null
+            )
+        }
+    }
 
     @MainThread
     private fun handleEvent(event: MotionEvent) {

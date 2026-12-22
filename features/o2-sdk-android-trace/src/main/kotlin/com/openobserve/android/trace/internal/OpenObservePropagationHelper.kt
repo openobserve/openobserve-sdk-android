@@ -359,7 +359,6 @@ class OpenObservePropagationHelper internal constructor() {
                 span.context(),
                 this
             ) { carrier, key, value ->
-                carrier.removeHeader(key)
                 if (key in OPENOBSERVE_CODEC_HEADERS) carrier.addHeader(key, value)
             }
 

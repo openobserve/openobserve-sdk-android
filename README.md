@@ -131,8 +131,12 @@ What is still shared, and what to do about it:
   Add the OpenObserve interceptor last in the chain, so nothing runs after it. If the other
   interceptor must run last, configure it with `TracingHeaderType.TRACECONTEXT` as well as its own
   style, or accept that it removes ours. When both SDKs use `TRACECONTEXT`, the later interceptor's
-  `traceparent` and `tracestate` replace the earlier one's, so a request carries one trace. Check
-  the headers your server receives.
+  `traceparent` and `tracestate` replace the earlier one's, so a request carries one trace. This
+  holds for sampled requests. For a request this SDK does not sample, the default
+  `TraceContextInjection.SAMPLED` removes the `traceparent` and `tracestate` already on it and
+  writes none, so that request carries no `traceparent`; `TraceContextInjection.ALL` replaces them
+  with this SDK's not-sampled values. Neither mode removes headers of a style that is not
+  configured for the host. Check the headers your server receives.
 - **Java crash handler.** Stopping this SDK (`OpenObserve.stopInstance`) no longer removes a crash
   handler that another SDK installed after it.
 - **Long tasks.** Android keeps one main-looper message logger per process
