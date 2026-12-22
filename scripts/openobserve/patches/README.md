@@ -72,6 +72,11 @@ tree restores `0.<upstream-vendor>.pool.ntp.org`, and check-no-datadog.sh then f
   build-id asset name / missing-info message carry no vendor name. Flip one constant to check it
   fails.
 
+## 0007-rum-stopped-session.patch (2 files, #18197)
+- **RumViewManagerScope** — an event that arrived with no active view after `StopSession` still
+  started a background view, so a request was recorded again in the stopped session. It now skips
+  the orphan-event path once the session is stopped. `RumViewManagerScopeTest` covers it.
+
 ## 0008-crash-handler-stop.patch (3 files, #18347)
 - **CrashReportsFeature + OpenObserveExceptionHandler** — `onStop()` put back the handler that was
   the default when the SDK started, which silently uninstalled any handler another SDK had chained

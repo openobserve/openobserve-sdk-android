@@ -124,23 +124,26 @@ What is still shared, and what to do about it:
 - **Trace headers.** From 0.2.1 this SDK's OkHttp interceptors only write the header styles
   configured for the request's host and no longer delete other styles. A unit test with a
   `MockWebServer` and two interceptors of this SDK on one client (one `TracingHeaderType.OPENOBSERVE`,
-  which writes the same `x-datadog-*` headers as the other SDK's `DATADOG` style, and one
-  `TracingHeaderType.TRACECONTEXT`, in either order) shows both header sets reaching the server. The other SDK's released interceptor was not run: from its
-  code, it deletes the styles that are not in its own set, so it can remove our `traceparent` and
-  `tracestate` when it runs after ours. Add the OpenObserve interceptor last in the chain, and
-  configure the other SDK with `TracingHeaderType.TRACECONTEXT` as well as its own style, or accept
-  that it may remove ours. When both SDKs use `TRACECONTEXT`, the later interceptor's `traceparent`
-  and `tracestate` replace the earlier one's, so a request carries one trace. Check the headers
-  your server receives.
+  which writes the same `x-<vendor>-*` headers as the other SDK's own style, and one
+  `TracingHeaderType.TRACECONTEXT`, in either order) shows both header sets reaching the server.
+  The other SDK's released interceptor was not run: from its code, it deletes the styles that are
+  not in its own set, so it can remove our `traceparent` and `tracestate` when it runs after ours.
+  Add the OpenObserve interceptor last in the chain, so nothing runs after it. If the other
+  interceptor must run last, configure it with `TracingHeaderType.TRACECONTEXT` as well as its own
+  style, or accept that it removes ours. When both SDKs use `TRACECONTEXT`, the later interceptor's
+  `traceparent` and `tracestate` replace the earlier one's, so a request carries one trace. Check
+  the headers your server receives.
 - **Java crash handler.** Stopping this SDK (`OpenObserve.stopInstance`) no longer removes a crash
   handler that another SDK installed after it.
 - **Long tasks.** Android keeps one main-looper message logger per process
   (`Looper.setMessageLogging`), and each SDK installs its own, so the SDK that starts last receives
   the long tasks and the earlier one records none. Start the SDK whose long tasks you need last.
   This SDK does not chain to a logger that was installed before it.
-- **Web view tracking.** The page side must be `@openobserve/browser-rum` 0.4.4 or later, which
-  looks for the `OpenObserveEventBridge` that this SDK registers. Earlier versions look for the
-  other SDK's bridge name, so the page's events reach that SDK only.
+- **Web view tracking.** This SDK registers the page bridge as `OpenObserveEventBridge`. The
+  latest `@openobserve/browser-rum` (0.4.3) looks for the other SDK's bridge name instead. With
+  both SDKs tracking the web view, the page's events reach the other SDK only; with this SDK
+  alone, they arrive as a separate web session. No released page SDK reads `OpenObserveEventBridge`
+  yet, and this release does not change that.
 - **Gradle plugins.** The OpenObserve Gradle plugin has not been released yet. When it is, it
   registers the same extension and task names as the Datadog plugin, so apply only one of them per
   module.
@@ -151,12 +154,12 @@ What is still shared, and what to do about it:
   mapping file (no de-obfuscation); the Datadog SDK is not affected. Whoever writes
   `openobserve.buildId` (a future OpenObserve Gradle plugin release, or your app's own build step)
   must use exactly that name.
-- **Upgrading from 0.1.0.** 0.1.0 stored its batches in `cacheDir/datadog-<hash>`, the same
-  directory name the Datadog SDK uses, and `<hash>` is the same for the default instance and the
+- **Upgrading from 0.1.0.** 0.1.0 stored its batches in `cacheDir/<vendor>-<hash>`, the same
+  directory name the other SDK uses, and `<hash>` is the same for the default instance and the
   same site. 0.2.0 and later use `openobserve-<hash>`, so after the update this SDK no longer
-  reads the old directory and never sends what 0.1.0 had not uploaded. If the Datadog SDK runs in
+  reads the old directory and never sends what 0.1.0 had not uploaded. If the other SDK runs in
   the same app with the same instance name and site, it finds those 0.1.0 batches in its own
-  directory and uploads them to Datadog once. The files carry no owner marker, so this SDK cannot
+  directory and uploads them to its own backend once. The files carry no owner marker, so this SDK cannot
   tell its own from the other SDK's and does not touch the directory. Before updating from 0.1.0,
   let the app go online until the 0.1.0 data is uploaded, or call `OpenObserve.clearAllData()` in
   the last 0.1.0 build. The build-id asset name changed too (previous item).
