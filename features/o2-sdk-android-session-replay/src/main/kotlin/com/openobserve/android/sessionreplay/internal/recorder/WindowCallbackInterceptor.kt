@@ -17,6 +17,7 @@ import com.openobserve.android.sessionreplay.internal.async.RecordedDataQueueHan
 import com.openobserve.android.sessionreplay.internal.recorder.callback.NoOpWindowCallback
 import com.openobserve.android.sessionreplay.internal.recorder.callback.RecorderWindowCallback
 import com.openobserve.android.sessionreplay.internal.utils.RumContextProvider
+import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 internal class WindowCallbackInterceptor(
@@ -29,15 +30,16 @@ internal class WindowCallbackInterceptor(
     private val textAndInputPrivacy: TextAndInputPrivacy,
     private val touchPrivacyManager: TouchPrivacyManager
 ) {
-    private val wrappedWindows: WeakHashMap<Window, RecorderWindowCallback> = WeakHashMap()
+    // Values are weak: a wrapper reaches its Window through the Activity it wraps and would pin the key.
+    private val wrappedWindows: WeakHashMap<Window, WeakReference<RecorderWindowCallback>> = WeakHashMap()
 
     fun intercept(windows: List<Window>, appContext: Context) {
         windows.forEach { window ->
-            val existing = wrappedWindows[window]
+            val existing = wrappedWindows[window]?.get()
             if (existing != null) {
                 existing.isRecording = true
             } else {
-                wrappedWindows[window] = wrapWindowCallback(window, appContext)
+                wrappedWindows[window] = WeakReference(wrapWindowCallback(window, appContext))
             }
         }
     }
@@ -69,7 +71,7 @@ internal class WindowCallbackInterceptor(
     }
 
     private fun unwrapWindowCallback(window: Window) {
-        val ours = wrappedWindows[window] ?: return
+        val ours = wrappedWindows[window]?.get() ?: return
         if (window.callback === ours) {
             val wrappedCallback = ours.wrappedCallback
             window.callback = if (wrappedCallback !is NoOpWindowCallback) wrappedCallback else null

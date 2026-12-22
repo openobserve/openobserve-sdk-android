@@ -473,6 +473,24 @@ internal class RecorderWindowCallbackTest {
     }
 
     @Test
+    fun `M not touch the onDraw interceptor and still delegate W window focus changed {not recording}`(
+        forge: Forge
+    ) {
+        // Given
+        val fakeHasFocus = forge.aBool()
+        whenever(mockWindowInspector.getGlobalWindowViews(mockInternalLogger))
+            .thenReturn(forge.aList { mock() })
+        testedWindowCallback.isRecording = false
+
+        // When
+        testedWindowCallback.onWindowFocusChanged(fakeHasFocus)
+
+        // Then
+        verifyNoInteractions(mockViewOnDrawInterceptor)
+        verify(mockWrappedCallback).onWindowFocusChanged(fakeHasFocus)
+    }
+
+    @Test
     fun `M delegate to wrapped callback W window focus changed`(forge: Forge) {
         // Given
         val fakeHasFocus = forge.aBool()

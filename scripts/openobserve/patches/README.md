@@ -79,13 +79,14 @@ tree restores `0.<upstream-vendor>.pool.ntp.org`, and check-no-datadog.sh then f
   disabled and only calls the handler it replaced. New logic, not a string swap. The test
   (`CrashReportsFeatureTest`) is in the patch because upstream's file is replaced on a sync.
 
-## 0009-session-replay-wrap-once.patch (3 files, #18347)
+## 0009-session-replay-wrap-once.patch (4 files, #18347)
 - **WindowCallbackInterceptor + RecorderWindowCallback** — `intercept()` wrapped the window callback
   on every return to the foreground. When another SDK had wrapped on top, `stopIntercepting()` could
   not unwrap ours, so each resume stacked another recorder and every tap was recorded N times. The
   interceptor now keeps one wrapper per window and, when it cannot unwrap it, mutes it
-  (`isRecording = false`) and re-enables it on the next `intercept()`. The tests
-  (`WindowCallbackInterceptorTest`) are in the patch.
+  (`isRecording = false`) and re-enables it on the next `intercept()`. The map holds wrappers
+  weakly, because a wrapper reaches its Window through the Activity it wraps. The tests
+  (`WindowCallbackInterceptorTest`, `RecorderWindowCallbackTest`) are in the patch.
 
 ## 0010-tracing-keep-foreign-headers.patch (5 files, #18347)
 - **OpenObservePropagationHelper + TracingInterceptor** — when injecting into a sampled request, the
