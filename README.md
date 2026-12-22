@@ -139,11 +139,9 @@ What is still shared, and what to do about it:
   (`Looper.setMessageLogging`), and each SDK installs its own, so the SDK that starts last receives
   the long tasks and the earlier one records none. Start the SDK whose long tasks you need last.
   This SDK does not chain to a logger that was installed before it.
-- **Web view tracking.** This SDK registers the page bridge as `OpenObserveEventBridge`. The
-  latest `@openobserve/browser-rum` (0.4.3) looks for the other SDK's bridge name instead. With
-  both SDKs tracking the web view, the page's events reach the other SDK only; with this SDK
-  alone, they arrive as a separate web session. No released page SDK reads `OpenObserveEventBridge`
-  yet, and this release does not change that.
+- **Web view tracking.** This SDK registers the page bridge as `OpenObserveEventBridge`. Pages need
+  `@openobserve/browser-rum` 0.4.4 or later to find it; earlier versions look for the other SDK's
+  bridge name, so their events reach that SDK only (or arrive as a separate web session).
 - **Gradle plugins.** The OpenObserve Gradle plugin has not been released yet. When it is, it
   registers the same extension and task names as the Datadog plugin, so apply only one of them per
   module.

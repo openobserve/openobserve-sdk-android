@@ -9,7 +9,7 @@ Fixes for running beside the upstream vendor's SDK in the same app (openobserve/
 * [DOCS] Upgrading from 0.1.0: 0.1.0 stored batches in `cacheDir/<vendor>-<hash>`, the directory the other SDK uses. If that SDK runs in the same app with the same instance name and site, it uploads the unsent 0.1.0 batches to its own backend once after the update. This SDK never sends them and cannot move them, because the files carry no owner marker. To avoid it, let the 0.1.0 build upload its data, or call `OpenObserve.clearAllData()` before updating. This corrects the 0.2.0 note below, which said the batches stay in an "old directory" that only this SDK used (openobserve/openobserve#18347).
 * [DOCS] README: trace header advice corrected (the earlier advice to give each SDK a different header style did not prevent the clash).
 * [DOCS] Long tasks: Android keeps one main-looper message logger per process, so the SDK that starts last receives long tasks and an earlier one records none. Start the SDK whose long tasks you need last.
-* [DOCS] Web view tracking: the latest `@openobserve/browser-rum` (0.4.3) looks for the other SDK's bridge name, so a page's events do not join the app's OpenObserve session (with both SDKs they reach the other SDK only). No released page SDK reads `OpenObserveEventBridge` yet.
+* [DOCS] Web view tracking: pages need `@openobserve/browser-rum` 0.4.4 or later to find the `OpenObserveEventBridge` this SDK registers; earlier versions look for the other SDK's bridge name.
 * [MAINTENANCE] `RELEASING.md`: CocoaPods Trunk no longer accepts new versions, so iOS releases ship as a git tag for Swift Package Manager.
 
 # 0.2.0 / 2026-12-17 (OpenObserve fork)
