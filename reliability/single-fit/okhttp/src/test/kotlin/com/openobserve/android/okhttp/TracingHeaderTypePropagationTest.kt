@@ -146,7 +146,6 @@ class TracingHeaderTypePropagationTest {
             .setSdkInstanceName(stubSdkCore.name)
             .build()
 
-
     private fun verifyHeadersInjected(
         headerType: TracingHeaderType,
         vararg expectedHeaders: String

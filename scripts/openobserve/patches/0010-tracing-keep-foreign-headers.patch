@@ -183,10 +183,10 @@ index a903407b0d..9d068a7529 100644
      fun `M replace existing tracing header W intercept() {global known host}`(
          @StringForgery key: String,
 diff --git a/reliability/single-fit/okhttp/src/test/kotlin/com/openobserve/android/okhttp/TracingHeaderTypePropagationTest.kt b/reliability/single-fit/okhttp/src/test/kotlin/com/openobserve/android/okhttp/TracingHeaderTypePropagationTest.kt
-index 4a9d8e06f6..1d6bcb488c 100644
+index 4a9d8e06f6..6b4a1b4573 100644
 --- a/reliability/single-fit/okhttp/src/test/kotlin/com/openobserve/android/okhttp/TracingHeaderTypePropagationTest.kt
 +++ b/reliability/single-fit/okhttp/src/test/kotlin/com/openobserve/android/okhttp/TracingHeaderTypePropagationTest.kt
-@@ -98,8 +98,55 @@ class TracingHeaderTypePropagationTest {
+@@ -98,8 +98,54 @@ class TracingHeaderTypePropagationTest {
          )
      }
  
@@ -237,7 +237,6 @@ index 4a9d8e06f6..1d6bcb488c 100644
 +            .setTraceContextInjection(TraceContextInjection.ALL)
 +            .setSdkInstanceName(stubSdkCore.name)
 +            .build()
-+
 +
      private fun verifyHeadersInjected(
          headerType: TracingHeaderType,
