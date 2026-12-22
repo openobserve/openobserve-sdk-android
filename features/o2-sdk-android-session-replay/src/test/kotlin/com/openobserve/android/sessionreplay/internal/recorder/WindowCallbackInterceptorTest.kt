@@ -9,9 +9,11 @@ package com.openobserve.android.sessionreplay.internal.recorder
 import android.app.Activity
 import android.content.res.Resources
 import android.util.DisplayMetrics
+import android.view.MotionEvent
 import android.view.View
 import android.view.Window
 import com.openobserve.android.api.InternalLogger
+import com.openobserve.android.internal.utils.FixedWindowCallback
 import com.openobserve.android.sessionreplay.ImagePrivacy
 import com.openobserve.android.sessionreplay.TextAndInputPrivacy
 import com.openobserve.android.sessionreplay.forge.ForgeConfigurator
@@ -34,6 +36,7 @@ import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.junit.jupiter.MockitoSettings
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -259,7 +262,123 @@ internal class WindowCallbackInterceptorTest {
         }
     }
 
+    @Test
+    fun `M wrap once W intercept() {called repeatedly}`() {
+        // Given
+        val window = aWindowWithRealCallback()
+
+        // When
+        testedInterceptor.intercept(listOf(window), mockActivity)
+        testedInterceptor.intercept(listOf(window), mockActivity)
+        testedInterceptor.intercept(listOf(window), mockActivity)
+
+        // Then
+        assertThat(countRecorderCallbacks(window.callback)).isEqualTo(1)
+    }
+
+    @Test
+    fun `M wrap once W intercept() {another wrapper buried ours between stop and resume}`() {
+        // Given
+        val window = aWindowWithRealCallback()
+        testedInterceptor.intercept(listOf(window), mockActivity)
+        window.callback = ForeignWrapper(window.callback)
+
+        // When
+        repeat(3) {
+            testedInterceptor.stopIntercepting()
+            testedInterceptor.intercept(listOf(window), mockActivity)
+        }
+
+        // Then
+        assertThat(countRecorderCallbacks(window.callback)).isEqualTo(1)
+    }
+
+    @Test
+    fun `M mute ours and re-enable it W stopIntercepting() then intercept() {another wrapper buried ours}`() {
+        // Given
+        val window = aWindowWithRealCallback()
+        val inner = window.callback
+        testedInterceptor.intercept(listOf(window), mockActivity)
+        val ours = window.callback as RecorderWindowCallback
+        window.callback = ForeignWrapper(ours)
+
+        // When
+        testedInterceptor.stopIntercepting()
+
+        // Then
+        assertThat(ours.isRecording).isFalse()
+        val event: MotionEvent = mock()
+        ours.dispatchTouchEvent(event)
+        verify(mockTouchPrivacyManager, never()).shouldRecordTouch(any())
+        verify(inner)?.dispatchTouchEvent(event)
+
+        // When
+        testedInterceptor.intercept(listOf(window), mockActivity)
+
+        // Then
+        assertThat(ours.isRecording).isTrue()
+    }
+
+    @Test
+    fun `M mute ours and wrap once W stopIntercepting(windows) then intercept() {another wrapper buried ours}`() {
+        // Given
+        val window = aWindowWithRealCallback()
+        testedInterceptor.intercept(listOf(window), mockActivity)
+        val ours = window.callback as RecorderWindowCallback
+        val foreign = ForeignWrapper(ours)
+        window.callback = foreign
+
+        // When
+        testedInterceptor.stopIntercepting(listOf(window))
+
+        // Then
+        assertThat(ours.isRecording).isFalse()
+        assertThat(window.callback).isSameAs(foreign)
+
+        // When
+        repeat(2) {
+            testedInterceptor.stopIntercepting(listOf(window))
+            testedInterceptor.intercept(listOf(window), mockActivity)
+        }
+
+        // Then
+        assertThat(ours.isRecording).isTrue()
+        assertThat(countRecorderCallbacks(window.callback)).isEqualTo(1)
+    }
+
     // region Internal
+
+    private fun aWindowWithRealCallback(): Window {
+        var current: Window.Callback? = mock()
+        val mockDecorView: View = mock()
+        whenever(mockDecorView.viewTreeObserver).thenReturn(mock())
+        val window: Window = mock()
+        whenever(window.decorView).thenReturn(mockDecorView)
+        whenever(window.callback).thenAnswer { current }
+        doAnswer { invocation ->
+            current = invocation.getArgument(0)
+            null
+        }.whenever(window).setCallback(any())
+        return window
+    }
+
+    private fun countRecorderCallbacks(start: Window.Callback?): Int {
+        var count = 0
+        var cursor = start
+        while (cursor != null) {
+            cursor = when (cursor) {
+                is RecorderWindowCallback -> {
+                    count++
+                    cursor.wrappedCallback
+                }
+                is ForeignWrapper -> cursor.inner
+                else -> null
+            }
+        }
+        return count
+    }
+
+    private class ForeignWrapper(val inner: Window.Callback) : FixedWindowCallback(inner)
 
     private fun Forge.aMockedActivity(): Activity {
         val mockActivity: Activity = mock()

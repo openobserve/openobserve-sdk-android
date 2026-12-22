@@ -152,22 +152,16 @@ class OpenObservePropagationHelper internal constructor() {
                 OpenObserveHttpCodec.OPENOBSERVE_TAGS_KEY,
                 OpenObserveHttpCodec.SAMPLING_PRIORITY_KEY -> if (tracingHeaderTypes.contains(TracingHeaderType.OPENOBSERVE)) {
                     carrier.replaceHeader(key, value)
-                } else {
-                    carrier.removeHeader(key)
                 }
 
                 B3HttpCodec.B3_KEY -> if (tracingHeaderTypes.contains(TracingHeaderType.B3)) {
                     carrier.replaceHeader(key, value)
-                } else {
-                    carrier.removeHeader(key)
                 }
 
                 B3HttpCodec.SPAN_ID_KEY,
                 B3HttpCodec.TRACE_ID_KEY,
                 B3HttpCodec.SAMPLING_PRIORITY_KEY -> if (tracingHeaderTypes.contains(TracingHeaderType.B3MULTI)) {
                     carrier.replaceHeader(key, value)
-                } else {
-                    carrier.removeHeader(key)
                 }
 
                 W3CHttpCodec.BAGGAGE_KEY -> carrier.replaceHeader(
@@ -181,8 +175,6 @@ class OpenObservePropagationHelper internal constructor() {
                 W3CHttpCodec.TRACE_PARENT_KEY,
                 W3CHttpCodec.TRACE_STATE_KEY -> if (tracingHeaderTypes.contains(TracingHeaderType.TRACECONTEXT)) {
                     carrier.replaceHeader(key, value)
-                } else {
-                    carrier.removeHeader(key)
                 }
 
                 else -> carrier.replaceHeader(key, value)
@@ -367,7 +359,6 @@ class OpenObservePropagationHelper internal constructor() {
                 span.context(),
                 this
             ) { carrier, key, value ->
-                carrier.removeHeader(key)
                 if (key in OPENOBSERVE_CODEC_HEADERS) carrier.addHeader(key, value)
             }
 

@@ -53,10 +53,47 @@ internal class RecorderWindowCallback(
     private var lastPerformedFlushTimeInNs: Long = timeProvider.getDeviceElapsedTimeNanos()
     private var shouldRecordMotion: Boolean = false
 
+    @Volatile
+    internal var isRecording: Boolean = true
+
     // region Window.Callback
 
     @MainThread
     override fun dispatchTouchEvent(event: MotionEvent?): Boolean {
+        if (isRecording) {
+            recordTouchEvent(event)
+        }
+
+        @Suppress("SwallowedException")
+        return try {
+            super.dispatchTouchEvent(event)
+        } catch (e: NullPointerException) {
+            logOrRethrowWrappedCallbackException(e)
+            EVENT_CONSUMED
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        val rootViews = if (isRecording) windowInspector.getGlobalWindowViews(internalLogger) else emptyList()
+        if (rootViews.isNotEmpty()) {
+            // a new window was added or removed so we stop recording the previous root views
+            // and we start recording the new ones.
+            viewOnDrawInterceptor.stopIntercepting()
+            viewOnDrawInterceptor.intercept(
+                decorViews = rootViews,
+                textAndInputPrivacy = privacy,
+                imagePrivacy = imagePrivacy
+            )
+        }
+        super.onWindowFocusChanged(hasFocus)
+    }
+
+    // endregion
+
+    // region Internal
+
+    @MainThread
+    private fun recordTouchEvent(event: MotionEvent?) {
         if (event != null) {
             if (event.action == MotionEvent.ACTION_DOWN) {
                 val touchLocation = Point(event.x.toInt(), event.y.toInt())
@@ -81,34 +118,7 @@ internal class RecorderWindowCallback(
                 null
             )
         }
-
-        @Suppress("SwallowedException")
-        return try {
-            super.dispatchTouchEvent(event)
-        } catch (e: NullPointerException) {
-            logOrRethrowWrappedCallbackException(e)
-            EVENT_CONSUMED
-        }
     }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        val rootViews = windowInspector.getGlobalWindowViews(internalLogger)
-        if (rootViews.isNotEmpty()) {
-            // a new window was added or removed so we stop recording the previous root views
-            // and we start recording the new ones.
-            viewOnDrawInterceptor.stopIntercepting()
-            viewOnDrawInterceptor.intercept(
-                decorViews = rootViews,
-                textAndInputPrivacy = privacy,
-                imagePrivacy = imagePrivacy
-            )
-        }
-        super.onWindowFocusChanged(hasFocus)
-    }
-
-    // endregion
-
-    // region Internal
 
     @MainThread
     private fun handleEvent(event: MotionEvent) {

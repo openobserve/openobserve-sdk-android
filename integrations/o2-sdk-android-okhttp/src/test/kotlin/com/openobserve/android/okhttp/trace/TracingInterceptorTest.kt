@@ -740,6 +740,30 @@ internal open class TracingInterceptorTest {
     }
 
     @Test
+    fun `M keep foreign tracing header W intercept() {style not in the host header types}`(
+        @StringForgery(type = StringForgeryType.HEXADECIMAL) foreignValue: String,
+        @StringForgery(type = StringForgeryType.HEXADECIMAL) value: String
+    ) {
+        // Given
+        val key = TracingInterceptor.OPENOBSERVE_SPAN_ID_HEADER
+        fakeRequest = fakeRequest.newBuilder().addHeader(key, foreignValue).build()
+        stubChain(mockChain)
+        whenever(mockResolver.isFirstPartyUrl(fakeUrl.toHttpUrl())).thenReturn(true)
+        whenever(mockResolver.headerTypesForUrl(fakeUrl.toHttpUrl()))
+            .thenReturn(setOf(TracingHeaderType.TRACECONTEXT))
+        mockPropagation.wheneverInjectThenValueToHeaders(key, value)
+
+        // When
+        testedInterceptor.intercept(mockChain)
+
+        // Then
+        argumentCaptor<Request> {
+            verify(mockChain).proceed(capture())
+            assertThat(firstValue.headers(key)).containsOnly(foreignValue)
+        }
+    }
+
+    @Test
     fun `M replace existing tracing header W intercept() {global known host}`(
         @StringForgery key: String,
         @StringForgery(type = StringForgeryType.HEXADECIMAL) value: String,

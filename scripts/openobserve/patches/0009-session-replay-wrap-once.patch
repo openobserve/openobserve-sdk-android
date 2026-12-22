@@ -1,0 +1,396 @@
+diff --git a/features/o2-sdk-android-session-replay/src/main/kotlin/com/openobserve/android/sessionreplay/internal/recorder/WindowCallbackInterceptor.kt b/features/o2-sdk-android-session-replay/src/main/kotlin/com/openobserve/android/sessionreplay/internal/recorder/WindowCallbackInterceptor.kt
+index 127b483ebf..2c41313134 100644
+--- a/features/o2-sdk-android-session-replay/src/main/kotlin/com/openobserve/android/sessionreplay/internal/recorder/WindowCallbackInterceptor.kt
++++ b/features/o2-sdk-android-session-replay/src/main/kotlin/com/openobserve/android/sessionreplay/internal/recorder/WindowCallbackInterceptor.kt
+@@ -17,6 +17,7 @@ import com.openobserve.android.sessionreplay.internal.async.RecordedDataQueueHan
+ import com.openobserve.android.sessionreplay.internal.recorder.callback.NoOpWindowCallback
+ import com.openobserve.android.sessionreplay.internal.recorder.callback.RecorderWindowCallback
+ import com.openobserve.android.sessionreplay.internal.utils.RumContextProvider
++import java.lang.ref.WeakReference
+ import java.util.WeakHashMap
+ 
+ internal class WindowCallbackInterceptor(
+@@ -29,32 +30,31 @@ internal class WindowCallbackInterceptor(
+     private val textAndInputPrivacy: TextAndInputPrivacy,
+     private val touchPrivacyManager: TouchPrivacyManager
+ ) {
+-    private val wrappedWindows: WeakHashMap<Window, Any?> = WeakHashMap()
++    // Values are weak: a wrapper reaches its Window through the Activity it wraps and would pin the key.
++    private val wrappedWindows: WeakHashMap<Window, WeakReference<RecorderWindowCallback>> = WeakHashMap()
+ 
+     fun intercept(windows: List<Window>, appContext: Context) {
+         windows.forEach { window ->
+-            wrapWindowCallback(window, appContext)
+-            wrappedWindows[window] = null
++            val existing = wrappedWindows[window]?.get()
++            if (existing != null) {
++                existing.isRecording = true
++            } else {
++                wrappedWindows[window] = WeakReference(wrapWindowCallback(window, appContext))
++            }
+         }
+     }
+ 
+     fun stopIntercepting(windows: List<Window>) {
+-        windows.forEach {
+-            unwrapWindowCallback(it)
+-            wrappedWindows.remove(it)
+-        }
++        windows.forEach { unwrapWindowCallback(it) }
+     }
+ 
+     fun stopIntercepting() {
+-        wrappedWindows.entries.forEach {
+-            unwrapWindowCallback(it.key)
+-        }
+-        wrappedWindows.clear()
++        wrappedWindows.keys.toList().forEach { unwrapWindowCallback(it) }
+     }
+ 
+-    private fun wrapWindowCallback(window: Window, appContext: Context) {
++    private fun wrapWindowCallback(window: Window, appContext: Context): RecorderWindowCallback {
+         val toWrap = window.callback ?: NoOpWindowCallback()
+-        window.callback = RecorderWindowCallback(
++        val wrapper = RecorderWindowCallback(
+             appContext,
+             recordedDataQueueHandler,
+             toWrap,
+@@ -66,17 +66,19 @@ internal class WindowCallbackInterceptor(
+             imagePrivacy,
+             touchPrivacyManager
+         )
++        window.callback = wrapper
++        return wrapper
+     }
+ 
+     private fun unwrapWindowCallback(window: Window) {
+-        val callback = window.callback
+-        if (callback is RecorderWindowCallback) {
+-            val wrappedCallback = callback.wrappedCallback
+-            if (wrappedCallback !is NoOpWindowCallback) {
+-                window.callback = wrappedCallback
+-            } else {
+-                window.callback = null
+-            }
++        val ours = wrappedWindows[window]?.get() ?: return
++        if (window.callback === ours) {
++            val wrappedCallback = ours.wrappedCallback
++            window.callback = if (wrappedCallback !is NoOpWindowCallback) wrappedCallback else null
++            wrappedWindows.remove(window)
++        } else {
++            // Another wrapper sits above ours and cannot be removed safely; mute ours and reuse it on resume.
++            ours.isRecording = false
+         }
+     }
+ }
+diff --git a/features/o2-sdk-android-session-replay/src/main/kotlin/com/openobserve/android/sessionreplay/internal/recorder/callback/RecorderWindowCallback.kt b/features/o2-sdk-android-session-replay/src/main/kotlin/com/openobserve/android/sessionreplay/internal/recorder/callback/RecorderWindowCallback.kt
+index 19acbebced..41fd1e5ac0 100644
+--- a/features/o2-sdk-android-session-replay/src/main/kotlin/com/openobserve/android/sessionreplay/internal/recorder/callback/RecorderWindowCallback.kt
++++ b/features/o2-sdk-android-session-replay/src/main/kotlin/com/openobserve/android/sessionreplay/internal/recorder/callback/RecorderWindowCallback.kt
+@@ -53,33 +53,15 @@ internal class RecorderWindowCallback(
+     private var lastPerformedFlushTimeInNs: Long = timeProvider.getDeviceElapsedTimeNanos()
+     private var shouldRecordMotion: Boolean = false
+ 
++    @Volatile
++    internal var isRecording: Boolean = true
++
+     // region Window.Callback
+ 
+     @MainThread
+     override fun dispatchTouchEvent(event: MotionEvent?): Boolean {
+-        if (event != null) {
+-            if (event.action == MotionEvent.ACTION_DOWN) {
+-                val touchLocation = Point(event.x.toInt(), event.y.toInt())
+-                shouldRecordMotion = touchPrivacyManager.shouldRecordTouch(touchLocation)
+-            }
+-
+-            if (shouldRecordMotion) {
+-                // we copy it and delegate it to the gesture detector for analysis
+-                @Suppress("UnsafeThirdPartyFunctionCall") // internal safe call
+-                val copy = copyEvent(event)
+-                try {
+-                    handleEvent(copy)
+-                } finally {
+-                    copy.recycle()
+-                }
+-            }
+-        } else {
+-            internalLogger.log(
+-                InternalLogger.Level.ERROR,
+-                InternalLogger.Target.USER,
+-                { MOTION_EVENT_WAS_NULL_ERROR_MESSAGE },
+-                null
+-            )
++        if (isRecording) {
++            recordTouchEvent(event)
+         }
+ 
+         @Suppress("SwallowedException")
+@@ -92,7 +74,7 @@ internal class RecorderWindowCallback(
+     }
+ 
+     override fun onWindowFocusChanged(hasFocus: Boolean) {
+-        val rootViews = windowInspector.getGlobalWindowViews(internalLogger)
++        val rootViews = if (isRecording) windowInspector.getGlobalWindowViews(internalLogger) else emptyList()
+         if (rootViews.isNotEmpty()) {
+             // a new window was added or removed so we stop recording the previous root views
+             // and we start recording the new ones.
+@@ -110,6 +92,34 @@ internal class RecorderWindowCallback(
+ 
+     // region Internal
+ 
++    @MainThread
++    private fun recordTouchEvent(event: MotionEvent?) {
++        if (event != null) {
++            if (event.action == MotionEvent.ACTION_DOWN) {
++                val touchLocation = Point(event.x.toInt(), event.y.toInt())
++                shouldRecordMotion = touchPrivacyManager.shouldRecordTouch(touchLocation)
++            }
++
++            if (shouldRecordMotion) {
++                // we copy it and delegate it to the gesture detector for analysis
++                @Suppress("UnsafeThirdPartyFunctionCall") // internal safe call
++                val copy = copyEvent(event)
++                try {
++                    handleEvent(copy)
++                } finally {
++                    copy.recycle()
++                }
++            }
++        } else {
++            internalLogger.log(
++                InternalLogger.Level.ERROR,
++                InternalLogger.Target.USER,
++                { MOTION_EVENT_WAS_NULL_ERROR_MESSAGE },
++                null
++            )
++        }
++    }
++
+     @MainThread
+     private fun handleEvent(event: MotionEvent) {
+         when (event.action.and(MotionEvent.ACTION_MASK)) {
+diff --git a/features/o2-sdk-android-session-replay/src/test/kotlin/com/openobserve/android/sessionreplay/internal/recorder/WindowCallbackInterceptorTest.kt b/features/o2-sdk-android-session-replay/src/test/kotlin/com/openobserve/android/sessionreplay/internal/recorder/WindowCallbackInterceptorTest.kt
+index 5b8bad5c39..e75e1e80c9 100644
+--- a/features/o2-sdk-android-session-replay/src/test/kotlin/com/openobserve/android/sessionreplay/internal/recorder/WindowCallbackInterceptorTest.kt
++++ b/features/o2-sdk-android-session-replay/src/test/kotlin/com/openobserve/android/sessionreplay/internal/recorder/WindowCallbackInterceptorTest.kt
+@@ -9,9 +9,11 @@ package com.openobserve.android.sessionreplay.internal.recorder
+ import android.app.Activity
+ import android.content.res.Resources
+ import android.util.DisplayMetrics
++import android.view.MotionEvent
+ import android.view.View
+ import android.view.Window
+ import com.openobserve.android.api.InternalLogger
++import com.openobserve.android.internal.utils.FixedWindowCallback
+ import com.openobserve.android.sessionreplay.ImagePrivacy
+ import com.openobserve.android.sessionreplay.TextAndInputPrivacy
+ import com.openobserve.android.sessionreplay.forge.ForgeConfigurator
+@@ -34,6 +36,7 @@ import org.mockito.junit.jupiter.MockitoExtension
+ import org.mockito.junit.jupiter.MockitoSettings
+ import org.mockito.kotlin.any
+ import org.mockito.kotlin.argumentCaptor
++import org.mockito.kotlin.doAnswer
+ import org.mockito.kotlin.mock
+ import org.mockito.kotlin.never
+ import org.mockito.kotlin.times
+@@ -259,8 +262,124 @@ internal class WindowCallbackInterceptorTest {
+         }
+     }
+ 
++    @Test
++    fun `M wrap once W intercept() {called repeatedly}`() {
++        // Given
++        val window = aWindowWithRealCallback()
++
++        // When
++        testedInterceptor.intercept(listOf(window), mockActivity)
++        testedInterceptor.intercept(listOf(window), mockActivity)
++        testedInterceptor.intercept(listOf(window), mockActivity)
++
++        // Then
++        assertThat(countRecorderCallbacks(window.callback)).isEqualTo(1)
++    }
++
++    @Test
++    fun `M wrap once W intercept() {another wrapper buried ours between stop and resume}`() {
++        // Given
++        val window = aWindowWithRealCallback()
++        testedInterceptor.intercept(listOf(window), mockActivity)
++        window.callback = ForeignWrapper(window.callback)
++
++        // When
++        repeat(3) {
++            testedInterceptor.stopIntercepting()
++            testedInterceptor.intercept(listOf(window), mockActivity)
++        }
++
++        // Then
++        assertThat(countRecorderCallbacks(window.callback)).isEqualTo(1)
++    }
++
++    @Test
++    fun `M mute ours and re-enable it W stopIntercepting() then intercept() {another wrapper buried ours}`() {
++        // Given
++        val window = aWindowWithRealCallback()
++        val inner = window.callback
++        testedInterceptor.intercept(listOf(window), mockActivity)
++        val ours = window.callback as RecorderWindowCallback
++        window.callback = ForeignWrapper(ours)
++
++        // When
++        testedInterceptor.stopIntercepting()
++
++        // Then
++        assertThat(ours.isRecording).isFalse()
++        val event: MotionEvent = mock()
++        ours.dispatchTouchEvent(event)
++        verify(mockTouchPrivacyManager, never()).shouldRecordTouch(any())
++        verify(inner)?.dispatchTouchEvent(event)
++
++        // When
++        testedInterceptor.intercept(listOf(window), mockActivity)
++
++        // Then
++        assertThat(ours.isRecording).isTrue()
++    }
++
++    @Test
++    fun `M mute ours and wrap once W stopIntercepting(windows) then intercept() {another wrapper buried ours}`() {
++        // Given
++        val window = aWindowWithRealCallback()
++        testedInterceptor.intercept(listOf(window), mockActivity)
++        val ours = window.callback as RecorderWindowCallback
++        val foreign = ForeignWrapper(ours)
++        window.callback = foreign
++
++        // When
++        testedInterceptor.stopIntercepting(listOf(window))
++
++        // Then
++        assertThat(ours.isRecording).isFalse()
++        assertThat(window.callback).isSameAs(foreign)
++
++        // When
++        repeat(2) {
++            testedInterceptor.stopIntercepting(listOf(window))
++            testedInterceptor.intercept(listOf(window), mockActivity)
++        }
++
++        // Then
++        assertThat(ours.isRecording).isTrue()
++        assertThat(countRecorderCallbacks(window.callback)).isEqualTo(1)
++    }
++
+     // region Internal
+ 
++    private fun aWindowWithRealCallback(): Window {
++        var current: Window.Callback? = mock()
++        val mockDecorView: View = mock()
++        whenever(mockDecorView.viewTreeObserver).thenReturn(mock())
++        val window: Window = mock()
++        whenever(window.decorView).thenReturn(mockDecorView)
++        whenever(window.callback).thenAnswer { current }
++        doAnswer { invocation ->
++            current = invocation.getArgument(0)
++            null
++        }.whenever(window).setCallback(any())
++        return window
++    }
++
++    private fun countRecorderCallbacks(start: Window.Callback?): Int {
++        var count = 0
++        var cursor = start
++        while (cursor != null) {
++            cursor = when (cursor) {
++                is RecorderWindowCallback -> {
++                    count++
++                    cursor.wrappedCallback
++                }
++                is ForeignWrapper -> cursor.inner
++                else -> null
++            }
++        }
++        return count
++    }
++
++    private class ForeignWrapper(val inner: Window.Callback) : FixedWindowCallback(inner)
++
+     private fun Forge.aMockedActivity(): Activity {
+         val mockActivity: Activity = mock()
+         val fakeDensity = aPositiveFloat()
+diff --git a/features/o2-sdk-android-session-replay/src/test/kotlin/com/openobserve/android/sessionreplay/internal/recorder/callback/RecorderWindowCallbackTest.kt b/features/o2-sdk-android-session-replay/src/test/kotlin/com/openobserve/android/sessionreplay/internal/recorder/callback/RecorderWindowCallbackTest.kt
+index 1ee2faa2d4..a8bcc1d631 100644
+--- a/features/o2-sdk-android-session-replay/src/test/kotlin/com/openobserve/android/sessionreplay/internal/recorder/callback/RecorderWindowCallbackTest.kt
++++ b/features/o2-sdk-android-session-replay/src/test/kotlin/com/openobserve/android/sessionreplay/internal/recorder/callback/RecorderWindowCallbackTest.kt
+@@ -219,6 +219,45 @@ internal class RecorderWindowCallbackTest {
+         assertThat(exceptionCaught).isSameAs(fakeException)
+     }
+ 
++    @Test
++    fun `M log the exception and consume the event W wrappedCallback throws { null parameter + not recording }`() {
++        // Given
++        val mockEvent: MotionEvent = mock()
++        testedWindowCallback.isRecording = false
++        whenever(mockWrappedCallback.dispatchTouchEvent(mockEvent)).thenAnswer {
++            Intrinsics.checkNotNullParameter(
++                null,
++                "event"
++            )
++        }
++
++        // When
++        val result = testedWindowCallback.dispatchTouchEvent(mockEvent)
++
++        // Then
++        assertThat(result).isTrue()
++        mockInternalLogger.verifyLog(
++            InternalLogger.Level.ERROR,
++            InternalLogger.Target.MAINTAINER,
++            RecorderWindowCallback.FAIL_TO_PROCESS_MOTION_EVENT_ERROR_MESSAGE,
++            throwableClass = NullPointerException::class.java
++        )
++        assertThat(testedWindowCallback.pointerInteractions).isEmpty()
++    }
++
++    @Test
++    fun `M propagate the exception W wrappedCallback throws { not recording }`(@Forgery fakeException: Exception) {
++        // Given
++        val mockEvent: MotionEvent = mock()
++        testedWindowCallback.isRecording = false
++        whenever(mockWrappedCallback.dispatchTouchEvent(mockEvent)).thenThrow(fakeException)
++
++        // When + Then
++        val exceptionCaught =
++            assertThrows<Exception> { testedWindowCallback.dispatchTouchEvent(mockEvent) }
++        assertThat(exceptionCaught).isSameAs(fakeException)
++    }
++
+     @Test
+     fun `M do nothing W onTouchEvent { event is null }`() {
+         // When
+@@ -472,6 +511,24 @@ internal class RecorderWindowCallbackTest {
+         verifyNoInteractions(mockViewOnDrawInterceptor)
+     }
+ 
++    @Test
++    fun `M not touch the onDraw interceptor and still delegate W window focus changed {not recording}`(
++        forge: Forge
++    ) {
++        // Given
++        val fakeHasFocus = forge.aBool()
++        whenever(mockWindowInspector.getGlobalWindowViews(mockInternalLogger))
++            .thenReturn(forge.aList { mock() })
++        testedWindowCallback.isRecording = false
++
++        // When
++        testedWindowCallback.onWindowFocusChanged(fakeHasFocus)
++
++        // Then
++        verifyNoInteractions(mockViewOnDrawInterceptor)
++        verify(mockWrappedCallback).onWindowFocusChanged(fakeHasFocus)
++    }
++
+     @Test
+     fun `M delegate to wrapped callback W window focus changed`(forge: Forge) {
+         // Given

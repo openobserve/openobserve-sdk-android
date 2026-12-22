@@ -24,7 +24,10 @@ import org.junit.jupiter.api.extension.Extensions
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.junit.jupiter.MockitoSettings
+import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.quality.Strictness
 
 @Extensions(
@@ -79,6 +82,53 @@ internal class CrashReportsFeatureTest {
         // Then
         val finalHandler = Thread.getDefaultUncaughtExceptionHandler()
         assertThat(finalHandler).isSameAs(mockOriginalHandler)
+    }
+
+    @Test
+    fun `M keep chained handler and delegate only W onStop() {another handler on top}`() {
+        // Given
+        val mockOriginalHandler: Thread.UncaughtExceptionHandler = mock()
+        val mockOtherHandler: Thread.UncaughtExceptionHandler = mock()
+        val thread = Thread.currentThread()
+        val error = RuntimeException("boom")
+        Thread.setDefaultUncaughtExceptionHandler(mockOriginalHandler)
+        testedFeature.onInitialize(appContext.mockInstance)
+        val ourHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler(mockOtherHandler)
+
+        // When
+        testedFeature.onStop()
+        ourHandler?.uncaughtException(thread, error)
+
+        // Then
+        assertThat(Thread.getDefaultUncaughtExceptionHandler()).isSameAs(mockOtherHandler)
+        verify(mockOriginalHandler).uncaughtException(thread, error)
+        verify(mockSdkCore, never()).getFeature(any())
+    }
+
+    @Test
+    fun `M register a new handler and restore the chained one W restart after onStop() {another handler on top}`() {
+        // Given
+        val mockOtherHandler: Thread.UncaughtExceptionHandler = mock()
+        testedFeature.onInitialize(appContext.mockInstance)
+        val firstHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler(mockOtherHandler)
+        testedFeature.onStop()
+        val restartedFeature = CrashReportsFeature(mockSdkCore)
+
+        // When
+        restartedFeature.onInitialize(appContext.mockInstance)
+
+        // Then
+        val restartedHandler = Thread.getDefaultUncaughtExceptionHandler()
+        assertThat(restartedHandler).isInstanceOf(OpenObserveExceptionHandler::class.java)
+        assertThat(restartedHandler).isNotSameAs(firstHandler)
+
+        // When
+        restartedFeature.onStop()
+
+        // Then
+        assertThat(Thread.getDefaultUncaughtExceptionHandler()).isSameAs(mockOtherHandler)
     }
 
     companion object {

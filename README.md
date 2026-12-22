@@ -117,14 +117,35 @@ What is still shared, and what to do about it:
   built with no sources (`ConfigProvider.createDefault()`), so the general tracer settings are not
   read from them. Only Azure App Services variables are read, which do not exist on Android.
   This was read from the code, not tested on a device.
-- **Not tested on a device** (taken from how the code is written): **trace headers** (both
-  OkHttp interceptors inject and read the same W3C headers, `traceparent` and `tracestate`, and the
-  later interceptor in the chain overwrites the earlier one; give each SDK a different header
-  style, for example `TracingHeaderType.DATADOG` for the Datadog SDK and
-  `TracingHeaderType.TRACECONTEXT` for this one), **native (NDK) crash reports** (the signal
-  handler and its state are process-global, so enable the NDK crash feature in only one SDK) and
-  **OkHttp resource timings** (an `OkHttpClient` takes a single `eventListenerFactory`, so only
-  one SDK gets the detailed timings per client).
+- **Not tested on a device** (taken from how the code is written): **trace headers**,
+  **native (NDK) crash reports** (the signal handler and its state are process-global, so enable
+  the NDK crash feature in only one SDK) and **OkHttp resource timings** (an `OkHttpClient` takes a
+  single `eventListenerFactory`, so only one SDK gets the detailed timings per client).
+- **Trace headers.** From 0.2.1 this SDK's OkHttp interceptors only write the header styles
+  configured for the request's host and no longer delete other styles. A unit test with a
+  `MockWebServer` and two interceptors of this SDK on one client (one `TracingHeaderType.OPENOBSERVE`,
+  which writes the same `x-<vendor>-*` headers as the other SDK's own style, and one
+  `TracingHeaderType.TRACECONTEXT`, in either order) shows both header sets reaching the server.
+  The other SDK's released interceptor was not run: from its code, it deletes the styles that are
+  not in its own set, so it can remove our `traceparent` and `tracestate` when it runs after ours.
+  Add the OpenObserve interceptor last in the chain, so nothing runs after it. If the other
+  interceptor must run last, configure it with `TracingHeaderType.TRACECONTEXT` as well as its own
+  style, or accept that it removes ours. When both SDKs use `TRACECONTEXT`, the later interceptor's
+  `traceparent` and `tracestate` replace the earlier one's, so a request carries one trace. This
+  holds for sampled requests. For a request this SDK does not sample, the default
+  `TraceContextInjection.SAMPLED` removes the `traceparent` and `tracestate` already on it and
+  writes none, so that request carries no `traceparent`; `TraceContextInjection.ALL` replaces them
+  with this SDK's not-sampled values. Neither mode removes headers of a style that is not
+  configured for the host. Check the headers your server receives.
+- **Java crash handler.** Stopping this SDK (`OpenObserve.stopInstance`) no longer removes a crash
+  handler that another SDK installed after it.
+- **Long tasks.** Android keeps one main-looper message logger per process
+  (`Looper.setMessageLogging`), and each SDK installs its own, so the SDK that starts last receives
+  the long tasks and the earlier one records none. Start the SDK whose long tasks you need last.
+  This SDK does not chain to a logger that was installed before it.
+- **Web view tracking.** This SDK registers the page bridge as `OpenObserveEventBridge`. Pages need
+  `@openobserve/browser-rum` 0.4.4 or later to find it; earlier versions look for the other SDK's
+  bridge name, so their events reach that SDK only (or arrive as a separate web session).
 - **Gradle plugins.** The OpenObserve Gradle plugin has not been released yet. When it is, it
   registers the same extension and task names as the Datadog plugin, so apply only one of them per
   module.
@@ -135,10 +156,15 @@ What is still shared, and what to do about it:
   mapping file (no de-obfuscation); the Datadog SDK is not affected. Whoever writes
   `openobserve.buildId` (a future OpenObserve Gradle plugin release, or your app's own build step)
   must use exactly that name.
-- **Upgrading from 0.1.0.** The storage directory and preferences files were renamed, so batches
-  not yet uploaded by 0.1.0 are left in the old directory and not sent. The SDK never deletes the
-  old directory, because another SDK in the same app may own it. The build-id asset name changed
-  too (previous item).
+- **Upgrading from 0.1.0.** 0.1.0 stored its batches in `cacheDir/<vendor>-<hash>`, the same
+  directory name the other SDK uses, and `<hash>` is the same for the default instance and the
+  same site. 0.2.0 and later use `openobserve-<hash>`, so after the update this SDK no longer
+  reads the old directory and never sends what 0.1.0 had not uploaded. If the other SDK runs in
+  the same app with the same instance name and site, it finds those 0.1.0 batches in its own
+  directory and uploads them to its own backend once. The files carry no owner marker, so this SDK cannot
+  tell its own from the other SDK's and does not touch the directory. Before updating from 0.1.0,
+  let the app go online until the 0.1.0 data is uploaded, or call `OpenObserve.clearAllData()` in
+  the last 0.1.0 build. The build-id asset name changed too (previous item).
 
 ## Looking up your logs
 

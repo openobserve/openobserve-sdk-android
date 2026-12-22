@@ -1,3 +1,16 @@
+# 0.2.1 / 2026-12-21 (OpenObserve fork)
+
+Fixes for running beside the upstream vendor's SDK in the same app (openobserve/openobserve#18347). Each code fix is a patch in `scripts/openobserve/patches/` so an upstream sync keeps it.
+
+* [BUGFIX] Stopping the SDK no longer removes a crash handler that another SDK installed on top of ours; the stopped handler only passes the crash on (patch `0008-crash-handler-stop.patch`).
+* [BUGFIX] Session Replay wraps each window once. After returning from the background with another SDK's wrapper on top of ours, each tap was recorded once per return (patch `0009-session-replay-wrap-once.patch`).
+* [BUGFIX] The OkHttp interceptors and the trace propagation helper no longer delete trace headers of styles that are not configured for the host, so they stop removing headers another SDK's interceptor set before them (patch `0010-tracing-keep-foreign-headers.patch`). This also holds for requests that are not sampled with `TraceContextInjection.ALL`. With the default `SAMPLED`, a request that is not sampled still loses the headers of the host's own styles, so two SDKs on `TRACECONTEXT` leave it with no `traceparent`. The other SDK's own interceptor may still remove ours if it runs after ours; see the README.
+* [BUGFIX] A stopped session no longer starts a new background view for an event that arrives with a pending view (openobserve/openobserve#18197). The fix is already on this branch (patch `0007-rum-stopped-session.patch`) but was not in 0.2.0; `RumViewManagerScopeTest` covers it.
+* [DOCS] Upgrading from 0.1.0: 0.1.0 stored batches in `cacheDir/<vendor>-<hash>`, the directory the other SDK uses. If that SDK runs in the same app with the same instance name and site, it uploads the unsent 0.1.0 batches to its own backend once after the update. This SDK never sends them and cannot move them, because the files carry no owner marker. To avoid it, let the 0.1.0 build upload its data, or call `OpenObserve.clearAllData()` before updating. This corrects the 0.2.0 note below, which said the batches stay in an "old directory" that only this SDK used (openobserve/openobserve#18347).
+* [DOCS] README: trace header advice corrected (the earlier advice to give each SDK a different header style did not prevent the clash).
+* [DOCS] Long tasks: Android keeps one main-looper message logger per process, so the SDK that starts last receives long tasks and an earlier one records none. Start the SDK whose long tasks you need last.
+* [DOCS] Web view tracking: pages need `@openobserve/browser-rum` 0.4.4 or later to find the `OpenObserveEventBridge` this SDK registers; earlier versions look for the other SDK's bridge name.
+
 # 0.2.0 / 2026-12-17 (OpenObserve fork)
 
 This SDK reads the build id from the asset `openobserve.buildId`. The OpenObserve Gradle plugin has not been released yet, so nothing in this release writes that asset: whoever writes it (a future plugin release, or an app's own build step) must use that name. The Datadog Gradle plugin writes `datadog.buildId`, which this SDK no longer reads, so an app that only applies the Datadog plugin has an empty build id in OpenObserve data and OpenObserve cannot match a stack trace to its mapping file.

@@ -29,9 +29,16 @@ internal class OpenObserveExceptionHandler(
     private val contextRef = WeakReference(appContext)
     private var previousHandler: Thread.UncaughtExceptionHandler? = null
 
+    @Volatile
+    private var enabled = true
+
     // region Thread.UncaughtExceptionHandler
 
     override fun uncaughtException(t: Thread, e: Throwable) {
+        if (!enabled) {
+            previousHandler?.uncaughtException(t, e)
+            return
+        }
         val threads = getThreadDumps(t, e)
 
         // write a RUM Error too
@@ -85,6 +92,10 @@ internal class OpenObserveExceptionHandler(
     fun register() {
         previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler(this)
+    }
+
+    fun disable() {
+        enabled = false
     }
 
     // endregion

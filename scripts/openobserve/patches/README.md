@@ -72,6 +72,38 @@ tree restores `0.<upstream-vendor>.pool.ntp.org`, and check-no-datadog.sh then f
   build-id asset name / missing-info message carry no vendor name. Flip one constant to check it
   fails.
 
+## 0007-rum-stopped-session.patch (2 files, #18197)
+- **RumViewManagerScope** — an event that arrived with no active view after `StopSession` still
+  started a background view, so a request was recorded again in the stopped session. It now skips
+  the orphan-event path once the session is stopped. `RumViewManagerScopeTest` covers it.
+
+## 0008-crash-handler-stop.patch (3 files, #18347)
+- **CrashReportsFeature + OpenObserveExceptionHandler** — `onStop()` put back the handler that was
+  the default when the SDK started, which silently uninstalled any handler another SDK had chained
+  on top of ours. It now restores only when ours is still the default; otherwise the handler is
+  disabled and only calls the handler it replaced. New logic, not a string swap. The test
+  (`CrashReportsFeatureTest`) is in the patch because upstream's file is replaced on a sync.
+
+## 0009-session-replay-wrap-once.patch (4 files, #18347)
+- **WindowCallbackInterceptor + RecorderWindowCallback** — `intercept()` wrapped the window callback
+  on every return to the foreground. When another SDK had wrapped on top, `stopIntercepting()` could
+  not unwrap ours, so each resume stacked another recorder and every tap was recorded N times. The
+  interceptor now keeps one wrapper per window and, when it cannot unwrap it, mutes it
+  (`isRecording = false`) and re-enables it on the next `intercept()`. The map holds wrappers
+  weakly, because a wrapper reaches its Window through the Activity it wraps. The tests
+  (`WindowCallbackInterceptorTest`, `RecorderWindowCallbackTest`) are in the patch.
+
+## 0010-tracing-keep-foreign-headers.patch (5 files, #18347)
+- **OpenObservePropagationHelper + TracingInterceptor** — when injecting into a sampled request, the
+  tracer callback removed every header style that was not in the request's header types. That deleted
+  headers another SDK's interceptor had already set (for example its `x-<vendor>-*` headers when this
+  SDK was set to `TRACECONTEXT`). The callback now ignores styles outside the set. With `TraceContextInjection.ALL`, a request that
+  is not sampled now replaces only the headers of the host's own styles (the tracer callback used to
+  delete every style it emits). With `SAMPLED` it still removes the host's own styles, which are the
+  same style as ours. `removeAllTracingHeaders` (redirects) is unchanged. Upstream's tests asserted the removal; they
+  are inverted here, and `TracingHeaderTypePropagationTest` gains two tests with two interceptors on
+  one client.
+
 ## CHANGELOG.md is fork-owned
 `CHANGELOG.md` is in `keep-ours.txt`, so a sync keeps the fork's release sections (the top of the
 file) instead of overwriting them. The cost: upstream's own release notes below them stop updating
