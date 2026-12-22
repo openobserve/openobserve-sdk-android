@@ -1,4 +1,4 @@
-# 0.2.1 / 2026-12-21 (OpenObserve fork)
+# 0.2.1 / 2026-12-22 (OpenObserve fork)
 
 Fixes for running beside the upstream vendor's SDK in the same app (openobserve/openobserve#18347). Each code fix is a patch in `scripts/openobserve/patches/` so an upstream sync keeps it.
 
